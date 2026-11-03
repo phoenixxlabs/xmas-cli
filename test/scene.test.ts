@@ -32,6 +32,25 @@ describe('scanScene', () => {
     expect(s.ledge[5 * 60 + 10]).toBe(0)
   })
 
+  it('treats table borders with joints as one rule', () => {
+    const s = scanScene(
+      gridFrom(
+        [
+          '┌──────────┬──────────┐',
+          '│ Host     │ State    │',
+          '├──────────┼──────────┤',
+          '└──────────┴──────────┘',
+        ],
+        60,
+      ),
+    )
+    expect(s.rules.map((r) => [r.y, r.x0, r.x1])).toEqual([
+      [0, 0, 23],
+      [2, 0, 23],
+      [3, 0, 23],
+    ])
+  })
+
   it('ignores short runs of box-drawing characters', () => {
     const s = scanScene(gridFrom(['──── tiny ────', ''], 60))
     expect(s.rules).toHaveLength(0)

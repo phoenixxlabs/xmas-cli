@@ -7,6 +7,10 @@ Snow, lights and a Santa hat for [Claude Code](https://claude.com/claude-code) a
 writes the result to your terminal. Neither tool is modified, so updates keep working and plain
 `claude` / `codex` are untouched.
 
+![xmas running Claude Code, with snow, lights, the sleigh and Santa](docs/claude.png)
+
+![xmas running Codex](docs/codex.png)
+
 ```
 xmas                  # Claude Code
 xmas --codex          # Codex
@@ -38,6 +42,7 @@ xmas --xmas-doctor
 | `xmas --continue`       | Continue the most recent session (`--last` also works) |
 | `xmas sessions [--all]` | List saved sessions; `--all` covers every folder       |
 | `xmas --safe`           | Keep the agent's own permission prompts                |
+| `xmas --xmas-default`   | Show or set what plain `xmas` does (see below)         |
 | `xmas --sleigh`         | Send the sleigh across right away                      |
 | `xmas --santa`          | Have the little Santa visit right away                 |
 | `xmas --calm`           | A quieter look (`--festive` sits in between)           |
@@ -45,6 +50,20 @@ xmas --xmas-doctor
 "Skipping permission prompts" means `claude --dangerously-skip-permissions` and
 `codex --dangerously-bypass-approvals-and-sandbox`. That is a real trade-off: use `--safe`, or set
 `"yolo": false` in the config, if you want the prompts back.
+
+To change what plain `xmas` does, set the defaults once:
+
+```
+xmas --xmas-default codex      # run Codex by default
+xmas --xmas-default claude     # run Claude Code by default
+xmas --xmas-default safe       # keep permission prompts
+xmas --xmas-default yolo       # skip them
+xmas --xmas-default codex safe # several at once
+xmas --xmas-default            # show the current defaults
+```
+
+This writes `agent` and `yolo` in the config file. The flags above (`--claude`, `--codex`, `--safe`,
+`--yolo`) still override it for a single run.
 
 Anything xmas doesn't recognise is passed to the agent, so `xmas --model opus "fix the tests"` works.
 Print mode (`-p`), pipes and the agent's own subcommands (`mcp`, `exec`, `update`, ...) run the agent

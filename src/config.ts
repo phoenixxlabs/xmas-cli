@@ -165,6 +165,22 @@ export function readConfigFile(file = configPath(), warn: (m: string) => void = 
   }
 }
 
+// sets top level keys in the config file and leaves everything else as it was
+export function updateConfigFile(patch: Record<string, unknown>, file = configPath()): void {
+  let cur: Record<string, unknown> = {}
+  try {
+    const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
+    if (!isObj(parsed)) throw new Error('expected an object')
+    cur = parsed
+  } catch (e) {
+    // a broken file is the user's to fix, we won't overwrite it
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT')
+      throw new Error(`${file} is not valid json: ${String(e)}`)
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, `${JSON.stringify({ ...cur, ...patch }, null, 2)}\n`)
+}
+
 // debounced
 export function watchConfig(onChange: () => void, file = configPath()): () => void {
   let timer: NodeJS.Timeout | null = null

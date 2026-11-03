@@ -34,7 +34,7 @@ export function drawLights(g: Grid, scene: Scene, t: number, working: boolean, c
         ? steps(Math.pow(Math.max(0, Math.sin(x * 0.42 - (Math.floor(t * 12) / 12) * 7)), 2), 3)
         : steps(0.5 + 0.5 * Math.sin((Math.floor(t * 4) / 4) * 1.5 + n * 2.3 + r.y * 0.7), 4)
       const color: Color = mix(WIRE, BULBS[n % BULBS.length]!, 0.45 + 0.55 * level)
-      g.ch[i] = '━'
+      if (g.ch[i] === '─') g.ch[i] = '━'
       g.fg[i] = color
       g.at[i] = A_BOLD
     }

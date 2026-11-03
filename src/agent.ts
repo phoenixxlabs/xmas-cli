@@ -107,8 +107,14 @@ export function buildAgentArgs(i: BuildInput): string[] {
   ) {
     out.push('--dangerously-bypass-approvals-and-sandbox')
   }
-  // inline mode scrolls history off the top and we only ever see the viewport
-  if (!rest.includes('--no-alt-screen') && !rest.some((a) => a.startsWith('tui.alternate_screen'))) {
+  // codex already uses the alt screen on its own, except under zellij where it goes inline and
+  // scrolls history off the top. any -c makes it skip the shared background server, so only add
+  // the override when it's needed
+  if (
+    process.env.ZELLIJ !== undefined &&
+    !rest.includes('--no-alt-screen') &&
+    !rest.some((a) => a.startsWith('tui.alternate_screen'))
+  ) {
     out.push('-c', 'tui.alternate_screen="always"')
   }
   const first = rest.find((a) => !a.startsWith('-'))

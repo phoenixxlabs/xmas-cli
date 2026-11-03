@@ -11,6 +11,7 @@ import {
   configPath,
   readConfigFile,
   resolveConfig,
+  updateConfigFile,
 } from './config.js'
 import { runHost } from './host.js'
 import { createLogger } from './log.js'
@@ -33,6 +34,7 @@ function helpText(): string {
     row('xmas sessions [--all]', 'list saved sessions and their ids'),
     '',
     row('--safe', "keep the agent's permission prompts"),
+    row('--xmas-default <what>', 'set what plain xmas does: claude, codex, safe or yolo'),
     row('--calm --festive --max', 'pick a look'),
     row('--no-snow --no-lights', 'switch single effects off'),
     row('--no-logo --band', 'hat off / greeting band on'),
@@ -63,6 +65,8 @@ interface Parsed {
   logFile: string | null
   doctor: boolean
   update: boolean
+  // words after --xmas-default, set when the flag is there
+  defaults?: string[]
   help: boolean
   version: boolean
   showConfig: boolean
@@ -114,7 +118,10 @@ export function parseArgs(argv: string[]): Parsed {
     else if (a === '--xmas-no-settings') p.noSettings = true
     else if (a === '--xmas-doctor') p.doctor = true
     else if (a === '--xmas-update') p.update = true
-    else if (a === '--xmas-config') p.showConfig = true
+    else if (a === '--xmas-default') {
+      p.defaults = []
+      while (argv[i + 1] !== undefined && !argv[i + 1]!.startsWith('-')) p.defaults.push(argv[++i]!)
+    } else if (a === '--xmas-config') p.showConfig = true
     else if (a === '--xmas-version') p.version = true
     else if (a === '--xmas-help') p.help = true
     else if (a === '--xmas-log') p.logFile = path.join(configDir(), 'xmas.log')
@@ -150,6 +157,7 @@ async function doctor(cfg: Config): Promise<number> {
     behind ? `${pkgVersion()}, ${latest} is out (xmas --xmas-update)` : `${pkgVersion()}, up to date`,
   )
   ok('platform', true, `${process.platform} ${process.arch}`)
+  ok('defaults', true, `${cfg.agent}, permissions ${cfg.yolo ? 'skipped' : 'asked'} (xmas --xmas-default)`)
   try {
     await import('node-pty')
     ok('node-pty', true)
@@ -197,6 +205,34 @@ async function doctor(cfg: Config): Promise<number> {
   return lines.some((l) => l.startsWith('FAIL')) ? 1 : 0
 }
 
+// xmas --xmas-default codex yolo: saves what plain `xmas` does, and shows it when given nothing
+function defaultsCommand(words: string[]): number {
+  const patch: Record<string, unknown> = {}
+  for (const w of words) {
+    if (w === 'claude' || w === 'codex') patch.agent = w
+    else if (w === 'yolo') patch.yolo = true
+    else if (w === 'safe') patch.yolo = false
+    else {
+      process.stderr.write(`xmas: unknown default '${w}', use claude, codex, safe or yolo\n`)
+      return 2
+    }
+  }
+  try {
+    if (Object.keys(patch).length) updateConfigFile(patch)
+  } catch (e) {
+    process.stderr.write(`xmas: ${(e as Error).message}\n`)
+    return 1
+  }
+  const cfg = resolveConfig(readConfigFile())
+  const lab = (s: string) => frost(s.padEnd(14))
+  process.stdout.write(
+    `${lab('agent')}${ice(cfg.agent)}\n` +
+      `${lab('permissions')}${ice(cfg.yolo ? 'skipped (yolo)' : 'asked (safe)')}\n` +
+      `${frost('change it with')} ${ice('xmas --xmas-default claude|codex safe|yolo')}${frost(', or for one run: --claude --codex --safe --yolo')}\n`,
+  )
+  return 0
+}
+
 function direct(bin: string, args: string[]): Promise<number> {
   return new Promise((resolve) => {
     const useShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(bin)
@@ -227,6 +263,7 @@ export async function main(): Promise<number> {
     return 0
   }
   if (p.showConfig) return (process.stdout.write(`${configPath()}\n`), 0)
+  if (p.defaults) return defaultsCommand(p.defaults)
 
   const log = createLogger(p.logFile ?? process.env.XMAS_LOG ?? null)
   const warn = (m: string) => log(`config: ${m}`)

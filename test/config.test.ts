@@ -1,5 +1,8 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { DEFAULTS, resolveConfig } from '../src/config.js'
+import { DEFAULTS, resolveConfig, updateConfigFile } from '../src/config.js'
 import { isInteractive, parseArgs } from '../src/cli.js'
 import { buildAgentArgs } from '../src/agent.js'
 
@@ -103,17 +106,66 @@ describe('agent argv', () => {
       'hi',
     ])
   })
-  it('codex: bypass, alt screen and the resume subcommand', () => {
-    const pre = ['--dangerously-bypass-approvals-and-sandbox', '-c', 'tui.alternate_screen="always"']
+  it('codex: bypass and the resume subcommand, no -c so the shared server stays on', () => {
+    const pre = ['--dangerously-bypass-approvals-and-sandbox']
     expect(buildAgentArgs({ ...base, agent: 'codex' })).toEqual(pre)
     expect(buildAgentArgs({ ...base, agent: 'codex', last: true })).toEqual([...pre, 'resume', '--last'])
     expect(buildAgentArgs({ ...base, agent: 'codex', resume: true })).toEqual([...pre, 'resume'])
     expect(buildAgentArgs({ ...base, agent: 'codex', resume: 'abc' })).toEqual([...pre, 'resume', 'abc'])
-    expect(buildAgentArgs({ ...base, agent: 'codex', yolo: false, rest: ['fix it'] })[0]).toBe('-c')
+    expect(buildAgentArgs({ ...base, agent: 'codex', yolo: false, rest: ['fix it'] })).toEqual(['fix it'])
+  })
+  it('codex: forces the alt screen only under zellij', () => {
+    const old = process.env.ZELLIJ
+    process.env.ZELLIJ = '0'
+    try {
+      expect(buildAgentArgs({ ...base, agent: 'codex', yolo: false })).toEqual([
+        '-c',
+        'tui.alternate_screen="always"',
+      ])
+    } finally {
+      if (old === undefined) delete process.env.ZELLIJ
+      else process.env.ZELLIJ = old
+    }
   })
   it('knows which codex subcommands are not the TUI', () => {
     expect(isInteractive(['exec', 'x'], true, 'codex')).toBe(false)
     expect(isInteractive(['resume'], true, 'codex')).toBe(true)
     expect(isInteractive(['fix it'], true, 'codex')).toBe(true)
+  })
+})
+
+describe('updateConfigFile', () => {
+  const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'xmas-cfg-')), 'config.json')
+
+  it('creates the file when there is none', () => {
+    const f = tmp()
+    updateConfigFile({ agent: 'codex' }, f)
+    expect(JSON.parse(fs.readFileSync(f, 'utf8'))).toEqual({ agent: 'codex' })
+  })
+
+  it('keeps the other keys', () => {
+    const f = tmp()
+    fs.writeFileSync(f, JSON.stringify({ preset: 'calm', snow: { density: 0.02 } }))
+    updateConfigFile({ yolo: false }, f)
+    expect(JSON.parse(fs.readFileSync(f, 'utf8'))).toEqual({
+      preset: 'calm',
+      snow: { density: 0.02 },
+      yolo: false,
+    })
+  })
+
+  it('refuses to overwrite a file that is not json', () => {
+    const f = tmp()
+    fs.writeFileSync(f, '{ nope')
+    expect(() => updateConfigFile({ agent: 'codex' }, f)).toThrow(/not valid json/)
+    expect(fs.readFileSync(f, 'utf8')).toBe('{ nope')
+  })
+})
+
+describe('--xmas-default', () => {
+  it('collects the words after it', () => {
+    expect(parseArgs(['--xmas-default', 'codex', 'safe']).defaults).toEqual(['codex', 'safe'])
+    expect(parseArgs(['--xmas-default']).defaults).toEqual([])
+    expect(parseArgs(['--codex']).defaults).toBeUndefined()
   })
 })

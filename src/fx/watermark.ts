@@ -11,7 +11,15 @@ const MIN_DOTS = 10
 const isBraille = (c: string): boolean => c >= '⠁' && c <= '⣿'
 
 export class Watermark {
-  private art: { x: number; y: number; lines: string[]; dots: number } | null = null
+  private art: {
+    x: number
+    y: number
+    lines: string[]
+    dots: number
+    cols: number
+    centered: boolean
+    middle: boolean
+  } | null = null
 
   get captured(): boolean {
     return this.art !== null
@@ -54,7 +62,13 @@ export class Watermark {
       lines.push(line)
     }
     const dots = lines.join('').replace(/[^⠁-⣿]/g, '').length
-    if (!this.art || dots > this.art.dots) this.art = { x: x0, y: y0, lines, dots }
+    // a copy taken at another width is reflowed and can't be trusted over the one we have
+    if (this.art && this.art.cols !== g.cols) return
+    if (!this.art || dots > this.art.dots) {
+      const centered = Math.abs(x0 - (g.cols - x1)) <= 2
+      const middle = Math.abs(y0 - (g.rows - y1)) <= 2
+      this.art = { x: x0, y: y0, lines, dots, cols: g.cols, centered, middle }
+    }
   }
 
   reset(): void {
@@ -64,11 +78,17 @@ export class Watermark {
   draw(g: Grid): void {
     const a = this.art
     if (!a) return
+    const w = a.lines[0]?.length ?? 0
+    const h = a.lines.length
+    // too big for the window now, drawing part of it would just look broken
+    if (w > g.cols || h > g.rows) return
+    // stays in the middle if it started there, otherwise it only moves as far as it has to
+    const left = a.centered ? Math.floor((g.cols - w) / 2) : Math.min(a.x, g.cols - w)
+    const top = a.middle ? Math.floor((g.rows - h) / 2) : Math.min(a.y, g.rows - h)
     a.lines.forEach((line, r) => {
-      const y = a.y + r
-      if (y >= g.rows) return
+      const y = top + r
       for (let c = 0; c < line.length; c++) {
-        const x = a.x + c
+        const x = left + c
         if (x >= g.cols || line[c] === ' ') continue
         const i = y * g.cols + x
         if (g.isBlank(i)) {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Codex no longer starts with a `-c` override (it made Codex run without its shared background server); the alt-screen override is only added under zellij.
+- The Codex logo backdrop follows the window when it is resized (re-centred if it started centred, hidden if it no longer fits) and ignores the reflowed copy Codex draws at the new size.
+- Table borders (`┌─┬─┐`, `├─┼─┤`, `└─┴─┘`) get lights like any other rule; the joints used to split them into runs too short to count.
+- `xmas --xmas-default [claude|codex] [safe|yolo]` sets which agent plain `xmas` runs and whether permission prompts are skipped, and shows the current choice when given nothing.
 - xmas checks once a day for a newer xmas, Claude Code or Codex. It shows a note, `xmas --xmas-update` updates xmas, and Claude and Codex are only updated after you say yes (`updateCheck` in the config, `XMAS_NO_UPDATE_CHECK`).
 - URLs and file paths in the agent's output are links; Ctrl+click opens them, and links the agent sets itself survive the redraw.
 - The sleigh only drops presents. A small Santa now visits along the bottom now and then for one treat at a time (cookies, milk, cocoa or a carrot) (`visit` in the config, `--santa`, `Ctrl+Alt+V`).

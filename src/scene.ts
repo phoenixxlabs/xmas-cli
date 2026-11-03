@@ -41,6 +41,7 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
   minRule: 20,
 }
 
+const RULE_CHARS = '─┼┬┴├┤┌┐└┘'
 const SPINNER_GLYPHS = '✻✽✶✳✢✺·*'
 const WORKING_LINE = new RegExp(`^\\s*[${SPINNER_GLYPHS}]\\s+\\S[^\\n]*…`)
 const DONE_LINE = new RegExp(`^\\s*[${SPINNER_GLYPHS}]\\s+\\S.*\\bfor \\d+(?:h \\d+m|m \\d+s|s)\\b`)
@@ -65,13 +66,16 @@ export function scanScene(g: Grid, cfg: SceneConfig = DEFAULT_SCENE_CONFIG): Sce
   for (let y = 0; y < rows; y++) {
     let x = 0
     while (x < cols) {
-      if (g.ch[y * cols + x] !== '─') {
+      if (!RULE_CHARS.includes(g.ch[y * cols + x]!)) {
         x++
         continue
       }
       const x0 = x
-      while (x < cols && g.ch[y * cols + x] === '─') x++
-      if (x - x0 >= cfg.minRule) {
+      // table borders swap some dashes for joints (├─┼─┤), the line is still one rule
+      while (x < cols && RULE_CHARS.includes(g.ch[y * cols + x]!)) x++
+      let dashes = 0
+      for (let k = x0; k < x; k++) if (g.ch[y * cols + k] === '─') dashes++
+      if (x - x0 >= cfg.minRule && dashes * 2 > x - x0) {
         scene.rules.push({ y, x0, x1: x })
         for (let k = x0; k < x; k++) scene.ledge[y * cols + k] = 1
       }
