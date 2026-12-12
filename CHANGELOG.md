@@ -1,14 +1,19 @@
 # Changelog
 
-## 0.3.0
+## 0.3.1
 
-The first native Rust release of xmas for Windows x64. Download the ZIP and matching
-SHA-256 checksum below, extract the files and run `xmas.exe --safe`.
+**[Download xmas Setup for Windows x64](https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-setup.exe)**
 
-**Permission defaults** — Plain `xmas` skips agent permission prompts and bypasses the
-Codex sandbox. Run `xmas.exe --xmas-default safe` to keep the agent’s controls by default.
+Run Setup, open a new terminal and type `xmas --safe` or `xmas --codex --safe`.
+The installer adds xmas to your user PATH. A portable ZIP and SHA-256 checksums are also available.
+
+Plain `xmas` skips agent permission prompts and bypasses the Codex sandbox.
+Use `xmas --xmas-default safe` to keep the agent’s own controls.
 
 ### What changed
+
+- Added per-user Windows Setup, removal through Windows Settings and stable GitHub release checks.
+- Adopted PolyForm Noncommercial 1.0.0 with attribution to Phoenixx and a credited wrapper exception for Anthropic and OpenAI.
 
 - Replaced the Node.js wrapper with a single executable that embeds the theme and winter settings.
 - Reused terminal buffers and bounded the queue between the child process and renderer.

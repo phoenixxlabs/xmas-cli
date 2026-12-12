@@ -1,5 +1,17 @@
 # Using xmas
 
+## Installation
+
+Run [xmas Setup for Windows](https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-setup.exe)
+and open a new terminal. Setup installs in `%LOCALAPPDATA%\Programs\PhoenixxLabs\xmas`
+and registers an entry under **Settings → Apps → Installed apps**. Uninstalling keeps your
+configuration and agent sessions. If an older installation takes precedence, check
+`Get-Command xmas -All` in PowerShell.
+
+For a portable copy, extract the ZIP on the [Releases page](https://github.com/phoenixxlabs/xmas-cli/releases/latest)
+and run `.\xmas.exe --safe` in that folder. To verify Setup manually, compare
+`Get-FileHash .\xmas-setup.exe -Algorithm SHA256` with the first field of `xmas-setup.exe.sha256`.
+
 ## Commands
 
 | Command                 | What it does                                           |
@@ -97,16 +109,13 @@ Edit `~/.xmas/config.json` to change the display while xmas is running. Unknown 
 
 ## Updates
 
-Interactive sessions check for new versions about once a day. xmas reads the version from the
-project’s Cargo manifest on GitHub and checks the selected agent against its npm package.
-Set `"updateCheck": false` or `XMAS_NO_UPDATE_CHECK=1` to disable background checks. CI skips them too.
+Interactive sessions check the latest stable GitHub release and the selected agent’s npm
+version once a day. For private repositories xmas can use an already signed-in GitHub CLI.
+Set `"updateCheck": false` or `XMAS_NO_UPDATE_CHECK=1` to disable background checks.
 
-For a portable installation, download and verify the [latest ZIP](https://github.com/phoenixxlabs/xmas-cli/releases/latest).
-`xmas --xmas-update` uses Cargo and requires Git access to the repository. Private repositories
-also restrict anonymous version checks, so check the releases page if no update appears.
-To install the current checkout, run `cargo install --locked --path .`.
-Agent updates require a separate yes. A decline lasts until the next version. For Codex,
-automatic installation is available only for recognised npm installations.
+Run `xmas --xmas-update` from a terminal to open the latest Setup download. Run Setup to
+apply the update. Agent updates require a separate yes. A decline lasts until the next
+version. Automatic Codex installation is only available for recognised npm installations.
 
 ## Terminal support
 

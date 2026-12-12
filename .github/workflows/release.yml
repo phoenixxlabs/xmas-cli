@@ -37,6 +37,7 @@ jobs:
           tag="v$VERSION"
           archive="xmas-cli-$tag-windows-x64.zip"
           sha256sum --check --strict "$archive.sha256"
+          sha256sum --check --strict xmas-setup.exe.sha256
           unzip -tq "$archive"
           unzip -p "$archive" CHANGELOG.md | awk -v v="$VERSION" '
             /^## / { active = ($2 == v); next }
@@ -46,7 +47,7 @@ jobs:
             echo "Add a CHANGELOG.md section for $VERSION." >&2
             exit 1
           fi
-          printf '\n[Installation and checksums](https://github.com/%s/blob/%s/README.md#install-on-windows)\n' "$GH_REPO" "$tag" >> notes.md
+          printf '\n[Installation](https://github.com/%s/blob/%s/README.md#install-on-windows)\n' "$GH_REPO" "$tag" >> notes.md
           tags=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref')
           if grep -Fxq "refs/tags/$tag" <<< "$tags"; then
             echo "$tag already exists. Existing assets were left intact." >> "$GITHUB_STEP_SUMMARY"
@@ -59,5 +60,5 @@ jobs:
           fi
           flags=()
           if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$tag" "$archive" "$archive.sha256" \
+          gh release create "$tag" xmas-setup.exe xmas-setup.exe.sha256 "$archive" "$archive.sha256" \
             --target "$GITHUB_SHA" --title "xmas $tag" --notes-file notes.md "${flags[@]}"

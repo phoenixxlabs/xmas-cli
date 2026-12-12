@@ -12,7 +12,7 @@ permissions:
 jobs:
   check:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     outputs:
       version: ${{ steps.package.outputs.version }}
     steps:
@@ -25,9 +25,11 @@ jobs:
           rustup component add rustfmt clippy
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
+      - run: cargo test --locked --all-targets
       - run: cargo build --locked --release
       - run: cargo run --locked --example package-release
+      - name: Embed the portable ZIP in Windows Setup
+        run: cargo rustc --release --locked --example setup -- --cfg xmas_bundle
       - name: Verify the packaged executable
         id: package
         shell: pwsh
@@ -45,12 +47,22 @@ jobs:
           if ($LASTEXITCODE -or @($output)[0] -cne "xmas $version") { throw 'Unexpected executable version' }
           & $exe --xmas-help
           if ($LASTEXITCODE) { throw 'Help command failed' }
+          $setup = 'target/packages/xmas-setup.exe'
+          Copy-Item -LiteralPath 'target/release/examples/setup.exe' -Destination $setup
+          $test = Start-Process -FilePath $setup -ArgumentList '--verify','target/release/xmas.exe' -WindowStyle Hidden -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw 'Setup install, upgrade or uninstall failed' }
+          $digest = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  xmas-setup.exe`n" | Set-Content "$setup.sha256" -Encoding ascii -NoNewline
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Retain the verified Windows build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: xmas-windows-x64
-          path: target/packages/
+          path: |
+            target/packages/xmas-cli-v${{ steps.package.outputs.version }}-windows-x64.zip
+            target/packages/xmas-cli-v${{ steps.package.outputs.version }}-windows-x64.zip.sha256
+            target/packages/xmas-setup.exe
+            target/packages/xmas-setup.exe.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

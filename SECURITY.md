@@ -18,5 +18,6 @@ parts of an initial user message.
 ## Updates
 
 Version checks contact GitHub and the npm registry. Set `XMAS_NO_UPDATE_CHECK=1` to turn
-off background checks. The explicit `--xmas-update` command builds code from the project’s
-GitHub repository with Cargo. Agent installations require a separate confirmation.
+off background checks. The explicit `--xmas-update` command opens the latest Windows
+installer on GitHub. For a private release, the version check can use an existing GitHub
+CLI login. Agent installations require a separate confirmation.

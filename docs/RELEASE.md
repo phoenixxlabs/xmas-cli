@@ -7,7 +7,7 @@ release job. Pull requests and manual CI runs can build packages but cannot publ
 ## Prepare a version
 
 1. Change the package version in `Cargo.toml` and run `cargo check` to update `Cargo.lock`.
-2. Move the relevant changelog entries under a heading such as `## 0.3.0`. The release job
+2. Move the relevant changelog entries under a heading such as `## 0.3.1`. The release job
    reads that section from the packaged changelog.
 3. Submit the changes together. Require the `check` status on protected branches. The
    release job only runs after the changes reach `main`.
@@ -25,11 +25,16 @@ For a corrected published build, increment the version.
 Run these commands from the project root on Windows x64 with the default Cargo target directory.
 
 ```powershell
-cargo test --locked
+cargo test --locked --all-targets
 cargo build --release --locked
 cargo run --locked --example package-release
+cargo rustc --release --locked --example setup -- --cfg xmas_bundle
+Copy-Item target/release/examples/setup.exe target/packages/xmas-setup.exe
 ```
 
-The ZIP and its SHA-256 file are in `target/packages/`. The packaging tool checks the
+The installer, ZIP and ZIP checksum are in `target/packages/`. The packaging tool checks the
 binary version and bundles the executable, guides, licence, changelog and licence files for
-the target’s Cargo dependency graph. Its ZIP and hashing dependencies are development-only.
+the target’s Cargo dependency graph. Setup embeds this ZIP. CI verifies installation,
+upgrade, PATH restoration and removal using a temporary registry subkey and directory.
+It also produces a SHA-256 file for Setup. Keep the asset name `xmas-setup.exe` stable
+so the download link continues to work across releases.
