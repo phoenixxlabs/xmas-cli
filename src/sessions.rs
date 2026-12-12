@@ -65,7 +65,19 @@ fn metadata(p: &Path, claude: bool) -> (String, String) {
 }
 
 fn norm(s: &str) -> String {
-    s.replace('\\', "/").trim_end_matches('/').to_lowercase()
+    if cfg!(windows) {
+        return s.replace('\\', "/").trim_end_matches('/').to_lowercase();
+    }
+    // macOS getcwd resolves /var and /tmp through /private, while the
+    // agent may record the shorter spelling supplied by the shell.
+    let path = s.trim_end_matches('/');
+    if cfg!(target_os = "macos")
+        && let Some(short) = path.strip_prefix("/private")
+        && ["/var", "/tmp", "/etc"].iter().any(|root| Path::new(short).starts_with(root))
+    {
+        return short.into();
+    }
+    path.into()
 }
 
 struct Session {
@@ -82,21 +94,20 @@ fn list(agent: &str, all: bool, limit: usize, since: SystemTime) -> Vec<Session>
     let dir = home(agent);
     let mut files = vec![];
     let here = env::current_dir().unwrap_or_default().to_string_lossy().into_owned();
-    let encoded: String = here.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
     let want = norm(&here);
+    let encoded: String = want.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    let matches_project = |dir: &std::ffi::OsStr| {
+        let name = dir.to_string_lossy();
+        name.starts_with(&encoded)
+            || (cfg!(windows) && name.to_lowercase().starts_with(&encoded))
+            || (cfg!(target_os = "macos") && name.strip_prefix("-private").is_some_and(|s| s.starts_with(&encoded)))
+    };
     let walk = if claude { WalkDir::new(dir.join("projects")).min_depth(2).max_depth(2) } else { WalkDir::new(dir.join("sessions")) };
     for f in walk.into_iter().flatten() {
         if !f.file_type().is_file() || f.path().extension().is_none_or(|s| s != "jsonl") {
             continue;
         }
-        if claude
-            && !all
-            && !f
-                .path()
-                .parent()
-                .and_then(Path::file_name)
-                .is_some_and(|s| s.to_string_lossy().to_lowercase().starts_with(&encoded.to_lowercase()))
-        {
+        if claude && !all && !f.path().parent().and_then(Path::file_name).is_some_and(matches_project) {
             continue;
         }
         if let Some(t) = f.metadata().ok().and_then(|m| m.modified().ok()).filter(|t| *t >= since) {
