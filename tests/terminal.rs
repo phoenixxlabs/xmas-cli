@@ -10,6 +10,38 @@ use std::{
 use support::{Session, size, wrapper};
 
 #[test]
+fn update_prints_status_and_exits_from_an_interactive_prompt() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let mut cmd = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_xmas"));
+    cmd.env("XMAS_HOME", tmp.path());
+    cmd.env("XMAS_CLAUDE_BIN", env::current_exe()?);
+    cmd.env("XMAS_CODEX_BIN", env::current_exe()?);
+    cmd.arg("--update");
+    let mut s = Session::new(cmd, 120, 24)?;
+    let start = Instant::now();
+    let status = loop {
+        s.pump(50)?;
+        if let Some(status) = s.child.try_wait()? {
+            break status;
+        }
+        ensure!(start.elapsed() < Duration::from_secs(15), "--update did not exit\n{}", s.text());
+    };
+    s.pump(100)?;
+    let screen = s.text();
+    assert!(screen.contains(concat!("Installed    xmas ", env!("CARGO_PKG_VERSION"))), "{screen}");
+    // The check must also return to the shell when both feeds are offline.
+    match status.exit_code() {
+        0 => assert!(screen.contains("Latest       xmas "), "{screen}"),
+        1 => assert!(screen.contains("could not verify the latest release"), "{screen}"),
+        code => panic!("unexpected --update exit code {code}\n{screen}"),
+    }
+    assert!(!screen.contains("Default agent") && !screen.contains("Merry Christmas"));
+    assert!(!tmp.path().join("config.json").exists());
+    assert!(!s.screen.mode().contains(TermMode::ALT_SCREEN));
+    Ok(())
+}
+
+#[test]
 fn first_launch_selects_once_and_setup_can_change_defaults() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let path = tmp.path().join("config.json");
