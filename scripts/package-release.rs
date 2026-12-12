@@ -29,7 +29,7 @@ fn notices(zip: &mut ZipWriter<File>) -> Result<()> {
         .output()?;
     ensure!(output.status.success(), "cargo metadata failed: {}", String::from_utf8_lossy(&output.stderr));
     let metadata: Value = serde_json::from_slice(&output.stdout)?;
-    let mut index = String::from("Crates used to build and test xmas for Windows x64\n\n");
+    let mut index = format!("Crates used to build and test xmas for {}\n\n", platform::target().0);
     for package in metadata["packages"].as_array().context("missing Cargo package list")? {
         if package["source"].is_null() {
             continue;
@@ -47,7 +47,16 @@ fn notices(zip: &mut ZipWriter<File>) -> Result<()> {
                 files.push(file);
             }
         }
-        ensure!(!files.is_empty(), "Review missing licence for {name} {version}");
+        // The objc2 crates refer to ../../LICENSE.md outside their Cargo packages.
+        // All four pinned upstream revisions have identical workspace notices.
+        let shared = package["repository"] == "https://github.com/madsmtm/objc2"
+            && matches!((name, version), ("block2", "0.6.2") | ("objc2", "0.6.5") | ("dispatch2", "0.3.1") | ("objc2-encode", "4.1.0"));
+        if files.is_empty() && shared {
+            add(zip, &format!("licences/{name}-{version}/LICENSE.md"), Path::new("docs/licences/objc2-LICENSE.md"))?;
+            add(zip, &format!("licences/{name}-{version}/MIT.txt"), Path::new("docs/licences/MIT.txt"))?;
+            index.push_str(&format!("Authors: {}\n", package["authors"]));
+        }
+        ensure!(shared || !files.is_empty(), "Review missing licence for {name} {version}");
         files.sort();
         for file in files {
             add(zip, &format!("licences/{name}-{version}/{file}"), &dir.join(&file))?;
