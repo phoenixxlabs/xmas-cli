@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2
+
+The Codex background logo now looks like an evergreen wreath with frosted edges,
+twinkling lights and a Santa hat. The hat stays out of the way of chat text.
+Use `--no-lights` for a still wreath or set `"codex": { "logo": false }` to hide it.
+
+[Download xmas Setup for Windows x64](https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-setup.exe)
+
 ## 0.3.1
 
 **[Download xmas Setup for Windows x64](https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-setup.exe)**

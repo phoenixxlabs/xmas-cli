@@ -226,13 +226,17 @@ fn band(row: &mut [Cell], t: f64, s: &str) {
 
 #[derive(Default)]
 struct Mark {
-    art: Vec<(usize, usize, char)>,
+    art: Vec<(usize, usize, char, u8)>,
+    text_ends: Vec<usize>,
     bounds: (usize, usize, usize, usize),
     size: (usize, usize),
 }
 
 impl Mark {
     fn capture(&mut self, g: &Grid) {
+        // Measure before snow or sprites are drawn so they can't move the logo.
+        self.text_ends.clear();
+        self.text_ends.extend(g.iter().map(|row| row.windows(2).rposition(|pair| pair.iter().all(|c| !blank(c))).map_or(0, |i| i + 4)));
         let w = g[0].len();
         let h = g.len();
         if self.size.0 != 0 && self.size.0 != w {
@@ -256,7 +260,16 @@ impl Mark {
                         if dot(c) {
                             left = left.min(x);
                             right = right.max(x + 1);
-                            self.art.push((x, r, c.c))
+                            // Cache the pine shading and light positions once per capture.
+                            let seed = (x + 5 * r) % 13;
+                            let tint = if seed == 0 && (c.c as u8).count_ones() >= 5 {
+                                3 + ((x / 3 + r) % 4) as u8
+                            } else if r == 0 || (r > 0 && !dot(&g[start + r - 1][x])) {
+                                2
+                            } else {
+                                (seed % 2) as u8
+                            };
+                            self.art.push((x, r, c.c, tint))
                         }
                     }
                 }
@@ -268,7 +281,10 @@ impl Mark {
         }
     }
 
-    fn draw(&self, g: &mut Grid) {
+    fn draw(&self, g: &mut Grid, lights: bool, t: f64, floor: usize) {
+        if self.art.is_empty() {
+            return;
+        }
         let (a, b, x, y) = self.bounds;
         let offset = |lo: usize, hi: usize, old: usize, len: usize| {
             let free = len.checked_sub(hi - lo)?;
@@ -277,13 +293,59 @@ impl Mark {
         let Some(left) = offset(a, x, self.size.0, g[0].len()) else {
             return;
         };
-        let Some(top) = offset(b, y, self.size.1, g.len()) else {
+        let Some(mut top) = offset(b, y, self.size.1, g.len()) else {
             return;
         };
-        for &(x, r, ch) in &self.art {
-            let c = &mut g[top + r][left + (x - a)];
+        let floor = floor.min(g.len());
+        let width = x - a;
+        // Move below the welcome text when a shorter terminal has space.
+        let last_top = floor.saturating_sub(y - b);
+        let text_end = |r: usize| self.text_ends.get(r).copied().unwrap_or(0);
+        while top < last_top && text_end(top) > left {
+            top += 1;
+        }
+        let pine = [0x185144, 0x21614e, 0x49746b];
+        let bulbs = std::array::from_fn::<_, 4, _>(|i| {
+            let phase = (t * 4.).floor() * 0.45 + i as f64 * 1.57;
+            mix(0x173b38, BULBS[i], 0.59 + 0.22 * phase.sin())
+        });
+        for &(x, r, ch, tint) in &self.art {
+            if top + r >= floor {
+                break;
+            }
+            let col = left + (x - a);
+            if col < text_end(top + r) {
+                continue;
+            }
+            let c = &mut g[top + r][col];
             if blank(c) {
-                put(c, ch, 0x22364c)
+                if lights && tint >= 3 { put(c, '●', bulbs[tint as usize - 3]) } else { put(c, ch, pine[tint as usize % 3]) }
+            }
+        }
+        if width >= 24 && top >= 6 && top < floor {
+            let brim = (left + width / 2).min(g[0].len() - 18);
+            if (top - 5..top).all(|r| text_end(r) <= brim) {
+                Self::hat(&mut g[top - 5..top], brim)
+            }
+        }
+    }
+
+    fn hat(rows: &mut [Vec<Cell>], start: usize) {
+        // Use half blocks for a curved crown and a hanging pom-pom.
+        const HAT: [&str; 5] = ["       ▄████▄▄", "     ▄█████████▄", "   ▄████████▀ ▀█▄", "  ▄█████████▄  ▟█▙", " ▐███████████▌  ▀"];
+        for (y, (row, pattern)) in rows.iter_mut().zip(HAT).enumerate() {
+            for (x, ch) in pattern.chars().enumerate() {
+                let cell = &mut row[start + x];
+                if ch == ' ' || !blank(cell) {
+                    continue;
+                }
+                let color = match (y, x) {
+                    (4, _) | (3, 15..) => 0x839eab,
+                    (0, _) | (1, 0..=8) | (2, 0..=6) | (3, 0..=4) => 0xbd404d,
+                    (_, 10..=12) => 0x6c213a,
+                    _ => 0x932b40,
+                };
+                put(cell, ch, color)
             }
         }
     }
@@ -386,7 +448,7 @@ impl Effects {
             }
         }
         if self.codex && c.codex.logo {
-            self.mark.draw(g)
+            self.mark.draw(g, c.lights.enabled, t, scene.floor)
         }
     }
 }

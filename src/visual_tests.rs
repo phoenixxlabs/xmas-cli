@@ -63,14 +63,45 @@ fn codex_mark_only_on_blank_cells() {
     mark.capture(&g);
     let mut next = grid(80, 20);
     next[5][31].c = 'a';
-    mark.draw(&mut next);
+    mark.capture(&next);
+    mark.draw(&mut next, false, 0., 20);
     assert_eq!(next[5][30].c, '⠿');
     assert_eq!(next[5][31].c, 'a');
     let mut tiny = grid(10, 6);
-    mark.draw(&mut tiny);
+    mark.draw(&mut tiny, true, 0., 6);
     assert!(tiny.iter().flatten().all(blank));
     write(&mut next[16], "  › prompt");
     assert_eq!(Scene::scan(&mut next, &setup().0).floor, 16)
+}
+
+#[test]
+fn codex_wreath_respects_lights_text_and_composer() {
+    let mut base = grid(80, 24);
+    for row in &mut base[8..16] {
+        write(&mut row[24..], &"⣿".repeat(32));
+    }
+    let mut mark = Mark::default();
+    mark.capture(&base);
+    let mut lit = grid(80, 24);
+    lit[9][25].c = 'a';
+    mark.capture(&lit);
+    mark.draw(&mut lit, true, 0., 14);
+    assert!(text(&lit[7]).contains('▐'));
+    assert_eq!(lit[9][25].c, 'a');
+    assert!(lit[14..].iter().flatten().all(blank));
+    let mut later = grid(80, 24);
+    mark.draw(&mut later, true, 1., 14);
+    assert!(lit.iter().flatten().zip(later.iter().flatten()).any(|(a, b)| a.c == '●' && a.fg != b.fg));
+    let mut unlit = grid(80, 24);
+    write(&mut unlit[5][42..], "Chat");
+    write(&mut unlit[10][24..], "one two");
+    mark.capture(&unlit);
+    mark.draw(&mut unlit, false, 1., 24);
+    assert!(unlit[7].iter().all(blank));
+    assert_eq!(text(&unlit[5]).trim(), "Chat");
+    assert!(blank(&unlit[10][27]));
+    assert_eq!(text(&unlit[8]), text(&base[8]));
+    assert!(unlit.iter().flatten().all(|c| c.c != '●'));
 }
 
 #[test]

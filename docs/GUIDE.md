@@ -64,8 +64,9 @@ the top row.
 - A small Santa walks along the bottom to one treat left out for him (cookies, milk, cocoa or the
   reindeer's carrot), finishes it, says thanks and leaves a present. It's a different treat each time.
   `xmas --santa` calls him straight away.
-- Codex wipes its startup logo after a couple of seconds. xmas keeps a dim copy behind everything, so
-  the snow and the sleigh pass in front of it. Set `"codex": { "logo": false }` to turn that off.
+- When Codex clears its startup logo, xmas keeps it as an evergreen wreath behind the snow
+  and sleigh. A Santa hat appears when there’s room. Use `--no-lights` to switch off the
+  twinkling bulbs or set `"codex": { "logo": false }` to hide the entire background logo.
 
 The sleigh, visitor and snow use blank cells. Lights follow the agent’s own horizontal rules.
 
