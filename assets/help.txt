@@ -1,0 +1,23 @@
+❄ xmas  Winter wrapper for Claude Code and Codex
+
+  xmas                       Claude, max look, permission prompts skipped
+  --claude / --codex         Choose an agent
+  --safe / --yolo            Keep or skip permission prompts
+  --resume [id], -r          Resume a session or open the picker
+  --continue, --last         Continue the latest session
+  sessions [--all] [-n N]    List saved sessions and IDs
+  --xmas-default [values]    Show defaults or set claude, codex, safe or yolo
+  --calm --festive --max     Pick a look
+  --no-snow --no-lights      Disable individual effects
+  --no-logo --band           Disable the hat or enable the greeting
+  --sleigh --santa           Call the sleigh or visitor
+  --xmas-plain               Mirror the child without decorations
+  --xmas-no-settings         Skip Claude settings injection
+  --xmas-log[=path]          Enable diagnostic logging
+  --xmas-doctor              Check PTY, binaries, settings and config
+  --xmas-update              Install the latest Rust version with Cargo
+  --xmas-config              Print config path
+  --xmas-version             Print version
+
+Other arguments pass through to the agent. Use -- to end wrapper options.
+Ctrl+Alt+S snow · L lights · P look · R sleigh · V visitor

@@ -1,0 +1,53 @@
+[package]
+name = "xmas-cli"
+version = "0.2.0"
+license = "MIT"
+repository = "https://github.com/phoenixxlabs/xmas-cli"
+authors = ["Phoenixx <phoenixx@phoenixxlabs.com>"]
+edition = "2024"
+description = "A winter terminal wrapper for Claude Code and Codex."
+publish = false
+
+[[bin]]
+name = "xmas"
+path = "src/main.rs"
+
+[[example]]
+name = "real-smoke"
+path = "scripts/real-smoke.rs"
+
+[[example]]
+name = "shot"
+path = "scripts/shot.rs"
+
+[dependencies]
+alacritty_terminal = { version = "0.26", default-features = false }
+anyhow = "1"
+chrono = "0.4"
+crossterm = "0.29"
+ctrlc = { version = "3", features = ["termination"] }
+fastrand = "2"
+open = "5"
+portable-pty = "0.9"
+regex = { package = "regex-lite", version = "0.1" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+unicode-width = "0.2"
+url = "2"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+walkdir = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
+
+[dev-dependencies]
+fontdue = "0.9"
+png = "0.18"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+debug = false

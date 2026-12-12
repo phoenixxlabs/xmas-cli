@@ -1,0 +1,396 @@
+//! Find stable screen landmarks once per child update, then compose animation frames.
+
+use crate::{
+    cli::Options,
+    config::{Config, log},
+    screen::*,
+    snow::Snow,
+    sprites::Sprites,
+};
+use chrono::{Datelike, Local, NaiveDate};
+use regex::Regex;
+use std::sync::LazyLock;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+
+pub const BULBS: [u32; 4] = [0xff4d5e, 0x46d68c, 0xffd166, 0x6cc4ff];
+const WIRE: u32 = 0x3b5875;
+pub fn mix(a: u32, b: u32, v: f64) -> u32 {
+    [0, 8, 16]
+        .into_iter()
+        .map(|s| {
+            let x = ((a >> s) & 255u32) as f64;
+            let y = ((b >> s) & 255u32) as f64;
+            ((x + (y - x) * v).round() as u32) << s
+        })
+        .sum()
+}
+
+#[derive(Default)]
+pub struct Scene {
+    pub rules: Vec<(usize, usize, usize)>,
+    pub floor: usize,
+    working: bool,
+}
+
+impl Scene {
+    pub fn ledge(&self, x: usize, y: usize) -> bool {
+        self.rules.iter().any(|&(r, a, b)| r == y && x >= a && x < b)
+    }
+
+    fn scan(g: &mut Grid, c: &Config) -> Self {
+        let h = g.len();
+        let w = g[0].len();
+        let mut scene = Self { floor: h, ..Default::default() };
+        let mut wide = None;
+        let mut prompt = None;
+        let mut composer = None;
+        let mut text = String::with_capacity(w);
+        let mut head = None; // first row of the Claude mascot
+        for y in 0..h {
+            text.clear();
+            text.extend(g[y].iter().map(|c| c.c));
+            if text.trim_start().starts_with('›') && y + 12 >= h {
+                composer = Some(y.max(1))
+            }
+            let mut start = 0;
+            let mut count = 0;
+            for (x, ch) in text.chars().chain([' ']).enumerate() {
+                if x < w && "─┼┬┴├┤┌┐└┘".contains(ch) {
+                    count += usize::from(ch == '─');
+                    continue;
+                }
+                if x - start >= 20 && count * 2 > x - start {
+                    scene.rules.push((y, start, x));
+                    if (x - start) * 10 >= w * 9 {
+                        prompt = Some(match wide {
+                            Some(prev) if y - prev <= 14 => prev,
+                            None if h - y <= 4 && y >= 2 => y - 2,
+                            _ => y,
+                        });
+                        wide = Some(y)
+                    }
+                }
+                start = x + 1;
+                count = 0;
+            }
+            let s = text.trim_start();
+            scene.working |= s.contains("esc to interrupt")
+                || (s.starts_with(['✻', '✽', '✶', '✳', '✢', '✺', '·', '*']) && s.contains("…") && s.chars().nth(1) == Some(' '));
+            if c.words.enabled && s.contains(" for ") {
+                words(&mut g[y], &text)
+            }
+            if c.logo.enabled {
+                if let Some((prev, x)) = head
+                    && y == prev + 1
+                    && let Some(pos) = text.find("▝▜██████▀")
+                {
+                    let m = text[..pos].chars().count();
+                    if m.abs_diff(x) <= 2 {
+                        for (r, row) in g.iter_mut().enumerate().skip(prev).take(3) {
+                            for cell in &mut row[m.min(x)..(m + 9).max(x + 7)] {
+                                if "▐▛▜▝▘▖▗▌▀▄█▙▟▞▚".contains(cell.c) {
+                                    cell.fg = rgb(if r == prev { 0xf5f9ff } else { 0xd7263d })
+                                }
+                            }
+                        }
+                        if prev > 0 && g[prev - 1][x + 1..x + 7].iter().all(blank) {
+                            for (i, ch) in "▗▄▄▄▖•".chars().enumerate() {
+                                put(&mut g[prev - 1][x + 1 + i], ch, if i == 5 { 0xf5f9ff } else { 0xd7263d })
+                            }
+                        }
+                    }
+                }
+                if let Some(pos) = text.find("▐▛███▛█") {
+                    head = Some((y, text[..pos].chars().count()))
+                }
+            }
+        }
+        scene.floor = prompt.map(|y| y + 1).or(composer).unwrap_or(h);
+        scene
+    }
+}
+
+fn words(row: &mut [Cell], s: &str) {
+    static DONE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^ *[✻✽✶✳✢✺·*] +([A-Z][A-Za-z]{2,})( for [0-9]+(?:h [0-9]+m|m [0-9]+s|s)\b)").unwrap());
+    let Some(m) = DONE.captures(s) else { return };
+    let verb = m.get(1).unwrap();
+    let x = s[..verb.start()].chars().count();
+    let n = verb.len();
+    let hash = s[verb.end()..].encode_utf16().fold(0u32, |v, ch| v.wrapping_mul(31).wrapping_add(ch as u32));
+    let word = [
+        // Keep the choice stable across animation frames.
+        "Sleighed",
+        "Caroled",
+        "Wrapped",
+        "Frosted",
+        "Tinseled",
+        "Mulled",
+        "Trimmed",
+        "Toasted",
+        "Gingerbreaded",
+        "Snowed",
+    ][hash as usize % 10];
+    let end = row.iter().rposition(|c| !blank(c)).unwrap_or(0) + 1;
+    if end + word.len() > row.len() + n {
+        return;
+    }
+    let style = row[x].clone();
+    if word.len() > n {
+        row[x..].rotate_right(word.len() - n)
+    } else {
+        row[x..].rotate_left(n - word.len());
+        let len = row.len();
+        row[len - (n - word.len())..].fill(Cell::default())
+    }
+    for (c, ch) in row[x..].iter_mut().zip(word.chars()) {
+        c.clone_from(&style);
+        c.c = ch
+    }
+}
+
+fn lights(g: &mut Grid, scene: &Scene, t: f64, sp: usize) {
+    for &(y, a, b) in &scene.rules {
+        for (i, c) in g[y][a..b].iter_mut().enumerate() {
+            c.fg = rgb(WIRE);
+            if !(sp / 2..=sp / 2 + 1).contains(&(i % sp)) {
+                continue;
+            }
+            let n = i / sp;
+            let level = if scene.working {
+                ((a + i) as f64 * 0.42 - (t * 12.).floor() / 12. * 7.).sin().max(0.).powi(2)
+            } else {
+                0.5 + 0.5 * ((t * 4.).floor() * 0.375 + n as f64 * 2.3 + y as f64 * 0.7).sin()
+            };
+            c.fg = rgb(mix(WIRE, BULBS[n % 4], 0.45 + 0.55 * (level * 4.).round() / 4.));
+            c.flags.insert(Flags::BOLD);
+            if c.c == '─' {
+                c.c = '━'
+            }
+        }
+    }
+}
+
+fn countdown(today: NaiveDate) -> String {
+    let mut day = NaiveDate::from_ymd_opt(today.year(), 12, 25).unwrap();
+    if today > day {
+        day = day.with_year(today.year() + 1).unwrap()
+    }
+    match (day - today).num_days() {
+        0 => "Merry Christmas".into(),
+        1 => "Christmas is tomorrow".into(),
+        d => format!("{d} days to Christmas"),
+    }
+}
+
+fn label(row: &mut [Cell], mut x: usize, s: &str, toast: bool) {
+    for ch in s.chars() {
+        let Some(w) = ch.width() else { continue };
+        if x + w > row.len() {
+            break;
+        }
+        if w == 0 {
+            if x > 0 {
+                row[x - 1].push_zerowidth(ch)
+            }
+            continue;
+        }
+        put(&mut row[x], ch, 0xeaf6ff);
+        if toast {
+            row[x].bg = rgb(0x16364f)
+        }
+        if w == 2 {
+            row[x].flags.insert(Flags::WIDE_CHAR);
+            row[x + 1] = Cell::default();
+            row[x + 1].flags.insert(Flags::WIDE_CHAR_SPACER)
+        }
+        x += w
+    }
+}
+
+fn band(row: &mut [Cell], t: f64, s: &str) {
+    let text = format!(" {} ", s.replace("{countdown}", &countdown(Local::now().date_naive())));
+    let start = row.len().saturating_sub(text.width()) / 2;
+    for (x, c) in row.iter_mut().enumerate() {
+        if x % 6 == 3 {
+            let n = x / 6;
+            let level = 0.65 + 0.35 * ((t * 4.).floor() * 0.375 + n as f64 * 2.3).sin();
+            put(c, '━', mix(WIRE, BULBS[n % 4], level));
+            c.flags.insert(Flags::BOLD)
+        } else {
+            put(c, '─', WIRE)
+        }
+    }
+    label(row, start, &text, false)
+}
+
+#[derive(Default)]
+struct Mark {
+    art: Vec<(usize, usize, char)>,
+    bounds: (usize, usize, usize, usize),
+    size: (usize, usize),
+}
+
+impl Mark {
+    fn capture(&mut self, g: &Grid) {
+        let w = g[0].len();
+        let h = g.len();
+        if self.size.0 != 0 && self.size.0 != w {
+            return;
+        }
+        let dot = |c: &Cell| ('⠁'..='⣿').contains(&c.c);
+        let mut start = 0;
+        let mut count = 0;
+        for y in 0..=h {
+            let n = g.get(y).map_or(0, |r| r.iter().filter(|c| dot(c)).count());
+            if n >= 10 {
+                count += n;
+                continue;
+            }
+            if y >= start + 6 && count > self.art.len() {
+                self.art.clear();
+                let mut left = w;
+                let mut right = 0;
+                for (r, row) in g[start..y].iter().enumerate() {
+                    for (x, c) in row.iter().enumerate() {
+                        if dot(c) {
+                            left = left.min(x);
+                            right = right.max(x + 1);
+                            self.art.push((x, r, c.c))
+                        }
+                    }
+                }
+                self.bounds = (left, start, right, y);
+                self.size = (w, h)
+            }
+            count = 0;
+            start = y + 1
+        }
+    }
+
+    fn draw(&self, g: &mut Grid) {
+        let (a, b, x, y) = self.bounds;
+        let offset = |lo: usize, hi: usize, old: usize, len: usize| {
+            let free = len.checked_sub(hi - lo)?;
+            Some(if lo.abs_diff(old - hi) <= 2 { free / 2 } else { lo.min(free) })
+        };
+        let Some(left) = offset(a, x, self.size.0, g[0].len()) else {
+            return;
+        };
+        let Some(top) = offset(b, y, self.size.1, g.len()) else {
+            return;
+        };
+        for &(x, r, ch) in &self.art {
+            let c = &mut g[top + r][left + (x - a)];
+            if blank(c) {
+                put(c, ch, 0x22364c)
+            }
+        }
+    }
+}
+
+pub struct Effects {
+    scene: Scene,
+    mark: Mark,
+    codex: bool,
+    snow: Snow,
+    sprites: Sprites,
+    last: f64,
+    working: Option<f64>,
+    message: (String, f64, f64),
+}
+
+impl Effects {
+    pub fn new(c: &Config, p: &Options, agent: &str, update: Option<&str>) -> Self {
+        Self {
+            scene: Scene::default(),
+            mark: Mark::default(),
+            codex: agent == "codex",
+            snow: Snow::default(),
+            sprites: Sprites::new(c, p),
+            last: 0.,
+            working: None,
+            message: (update.map(|s| format!("xmas {s} is out, run xmas --xmas-update")).unwrap_or_default(), 2., 10.),
+        }
+    }
+
+    pub fn resize(&mut self) {
+        self.snow = Snow::default();
+        self.sprites.resize()
+    }
+
+    pub fn toast(&mut self, msg: &str, t: f64) {
+        self.message = (msg.into(), t, t + 1.6)
+    }
+
+    pub fn hotkey(&mut self, key: &str, c: &mut Config, t: f64) {
+        match key {
+            "snow" | "lights" => {
+                let on = if key == "snow" { &mut c.snow.enabled } else { &mut c.lights.enabled };
+                *on = !*on;
+                self.toast(&format!("{key} {}", if *on { "on" } else { "off" }), t)
+            }
+            "flyby" => {
+                c.flyby.enabled = true;
+                self.sprites.flight = t;
+                self.toast("here they come", t)
+            }
+            "visit" => {
+                c.visit.enabled = true;
+                self.sprites.visit = t;
+                self.toast("someone is at the door", t)
+            }
+            _ => (),
+        }
+    }
+
+    pub fn scan(&mut self, g: &mut Grid, c: &Config) {
+        self.scene = Scene::scan(g, c);
+        if self.codex && c.codex.logo {
+            self.mark.capture(g)
+        }
+    }
+
+    pub fn draw(&mut self, g: &mut Grid, c: &Config, t: f64, top: usize, cursor: Option<(usize, usize)>) {
+        let dt = (t - self.last).min(0.1);
+        self.last = t;
+        let scene = &self.scene;
+        if scene.working {
+            if self.working.is_none() {
+                log("turn started")
+            }
+            self.working = Some(t)
+        } else if self.working.is_some_and(|end| t - end > 0.4) {
+            self.working = None;
+            log("turn finished");
+            if c.burst {
+                self.snow.gust = 1.2
+            }
+            self.sprites.celebrate(t)
+        }
+        if c.lights.enabled {
+            lights(g, scene, t, c.lights.spacing)
+        }
+        self.sprites.draw(g, scene.floor, c, t, dt);
+        if c.snow.enabled {
+            self.snow.draw(g, scene, &c.snow, t, dt, cursor)
+        }
+        if top == 1 {
+            band(&mut g[0], t, &c.band.text)
+        }
+        let (msg, start, end) = &self.message;
+        if c.toast && !msg.is_empty() && t >= *start && t < *end {
+            let x = g[0].len().saturating_sub(msg.width() + 3);
+            if top == 1 || g[0][x..].iter().all(|c| blank(c) || "·˙.*✶".contains(c.c)) {
+                label(&mut g[0], x, &format!(" {msg} "), true)
+            }
+        }
+        if self.codex && c.codex.logo {
+            self.mark.draw(g)
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "visual_tests.rs"]
+mod visual_tests;

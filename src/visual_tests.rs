@@ -1,0 +1,162 @@
+//! Exercise the compositor with synthetic screens and a simulated clock.
+
+use super::*;
+use crate::config::resolve;
+use alacritty_terminal::{Term, event::VoidListener, vte::ansi::Processor};
+use serde_json::json;
+fn grid(w: usize, h: usize) -> Grid {
+    vec![vec![Cell::default(); w]; h]
+}
+
+fn write(row: &mut [Cell], s: &str) {
+    for (c, ch) in row.iter_mut().zip(s.chars()) {
+        c.c = ch
+    }
+}
+
+fn text(row: &[Cell]) -> String {
+    row.iter().map(|c| c.c).collect()
+}
+
+fn setup() -> (Config, Effects) {
+    let c = resolve(&json!({}), None);
+    let fx = Effects::new(&c, &Options::default(), "claude", None);
+    (c, fx)
+}
+
+#[test]
+fn landmarks_and_prompt() {
+    let (c, mut fx) = setup();
+    let mut base = grid(90, 30);
+    write(&mut base[1], " ▐▛███▛█   Claude Code");
+    write(&mut base[2], "▝▜██████▀  Model");
+    write(&mut base[4], "├───────────┼───────────┤");
+    for y in [25, 27] {
+        write(&mut base[y], &"─".repeat(90))
+    }
+    write(&mut base[26], "❯ test");
+    fx.scan(&mut base, &c);
+    assert_eq!(fx.scene.floor, 26);
+    assert_eq!(fx.scene.rules.len(), 3);
+    assert!(text(&base[0]).contains("▗▄▄▄▖•"));
+    assert_eq!(base[2][1].fg, rgb(0xd7263d));
+    let mut landed = false;
+    for i in 0..150 {
+        let mut g = base.clone();
+        fx.draw(&mut g, &c, i as f64 / 10., 0, Some((5, 10)));
+        assert!(blank(&g[10][5]));
+        assert_eq!(g[26], base[26]);
+        assert_eq!(g[28..], base[28..]);
+        assert!(text(&g[25]).contains('━'));
+        landed |= text(&g[25]).contains(['▘', '▝', '▀']);
+    }
+    assert!(landed)
+}
+
+#[test]
+fn codex_mark_only_on_blank_cells() {
+    let mut g = grid(60, 20);
+    for row in &mut g[5..11] {
+        write(&mut row[20..], &"⠿".repeat(20))
+    }
+    let mut mark = Mark::default();
+    mark.capture(&g);
+    let mut next = grid(80, 20);
+    next[5][31].c = 'a';
+    mark.draw(&mut next);
+    assert_eq!(next[5][30].c, '⠿');
+    assert_eq!(next[5][31].c, 'a');
+    let mut tiny = grid(10, 6);
+    mark.draw(&mut tiny);
+    assert!(tiny.iter().flatten().all(blank));
+    write(&mut next[16], "  › prompt");
+    assert_eq!(Scene::scan(&mut next, &setup().0).floor, 16)
+}
+
+#[test]
+fn words_and_turns() {
+    let (c, mut fx) = setup();
+    let mut g = grid(80, 10);
+    write(&mut g[2], "✻ Baked for 1m 2s · done 10:37");
+    write(&mut g[3], "✻ Thinking… (esc to interrupt)");
+    write(&mut g[4], "* lower for 4s");
+    fx.scan(&mut g, &c);
+    assert!(!text(&g[2]).contains("Baked"));
+    assert!(text(&g[2]).contains(" for 1m 2s · done 10:37"));
+    assert!(text(&g[4]).contains("lower"));
+    assert!(fx.scene.working);
+    fx.draw(&mut g, &c, 1., 0, None);
+    let mut g = grid(80, 10);
+    fx.scan(&mut g, &c);
+    fx.draw(&mut g, &c, 1.5, 0, None);
+    assert!(fx.snow.gust > 0.);
+}
+
+#[test]
+fn sprites_and_gifts() {
+    fastrand::seed(42);
+    let p = Options::parse(["--sleigh", "--santa", "--no-snow"].map(String::from).into_iter());
+    let c = p.config(&json!({}), None);
+    let mut fx = Effects::new(&c, &p, "claude", None);
+    let mut base = grid(100, 35);
+    write(&mut base[1], "keep");
+    write(&mut base[32], "› ");
+    fx.scan(&mut base, &c);
+    let mut deer = false;
+    let mut gift = false;
+    let mut speaks = false;
+    for i in 0..240 {
+        let mut g = base.clone();
+        fx.draw(&mut g, &c, i as f64 / 10., 0, None);
+        assert_eq!(&g[1][..4], &base[1][..4]);
+        assert_eq!(&g[32..], &base[32..]);
+        deer |= g.iter().flatten().any(|c| c.fg == rgb(0xff3b4d) || c.bg == rgb(0xff3b4d));
+        gift |= g.iter().flatten().any(|c| c.c == '▣');
+        speaks |= g.iter().flatten().any(|c| c.c == '!');
+        if i == 239 {
+            assert_eq!(g, base)
+        }
+    }
+    assert!(deer && gift && speaks);
+}
+
+#[test]
+fn countdown_rollover() {
+    let day = |d| countdown(NaiveDate::from_ymd_opt(2026, 12, d).unwrap());
+    assert_eq!(day(24), "Christmas is tomorrow");
+    assert_eq!(day(25), "Merry Christmas");
+    assert_eq!(day(26), "364 days to Christmas");
+}
+
+#[test]
+fn wide_cells_styles_links_and_diffs() {
+    let size = Size::new((50, 10), true);
+    let mut term = Term::new(Default::default(), &size, VoidListener);
+    let mut parser: Processor = Processor::new();
+    for b in "\x1b[1;38;2;22;33;44m界a\u{301}\x1b]8;;https://example.org\x07link\x1b]8;;\x07".as_bytes() {
+        parser.advance(&mut term, &[*b])
+    }
+    let mut renderer = Renderer::default();
+    let mut g = vec![];
+    size.snapshot(&term, &mut g);
+    let out = renderer.frame(&mut g, &term, size.top);
+    assert!(out.contains("界a\u{301}") || out.contains("a\u{301}"));
+    assert!(out.contains("38;2;22;33;44"));
+    assert!(out.contains("\x1b]8;;https://example.org\x1b\\link\x1b]8;;\x1b\\"));
+    size.snapshot(&term, &mut g);
+    assert!(renderer.frame(&mut g, &term, size.top).is_empty());
+    parser.advance(&mut term, b"\x1b[2J");
+    size.snapshot(&term, &mut g);
+    assert!(!renderer.frame(&mut g, &term, size.top).is_empty())
+}
+
+#[test]
+fn small_sizes() {
+    let (c, mut fx) = setup();
+    for (w, h) in [(2, 1), (10, 4), (28, 8), (61, 8), (120, 40)] {
+        let mut base = grid(w, h);
+        fx.resize();
+        fx.scan(&mut base, &c);
+        fx.draw(&mut base, &c, 1000., 0, None)
+    }
+}

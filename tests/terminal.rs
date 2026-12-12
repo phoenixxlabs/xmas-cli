@@ -1,0 +1,94 @@
+#[path = "../scripts/support/mod.rs"]
+mod support;
+use alacritty_terminal::term::{TermMode, test::TermSize};
+use anyhow::{Result, ensure};
+use std::{
+    env, fs,
+    io::{self, Read, Write},
+    time::{Duration, Instant},
+};
+use support::{Session, size, wrapper};
+
+// Re-enter this test executable as the child so the suite needs no installed agent.
+#[test]
+#[ignore]
+fn fixture() {
+    assert_eq!(env::var("XMAS").unwrap(), "1");
+    crossterm::terminal::enable_raw_mode().unwrap();
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Console::*;
+        let h = GetStdHandle(STD_INPUT_HANDLE);
+        assert_ne!(SetConsoleMode(h, ENABLE_VIRTUAL_TERMINAL_INPUT), 0);
+    }
+    let mut input = io::stdin();
+    let mut buf = [0; 512];
+    let mut value = String::new();
+    print!("\x1b[?1049h\x1b[?1003h\x1b[?1006h\x1b[?2004h\x1b[?1004h\x1b]0;fixture\x07");
+    loop {
+        let (w, h) = crossterm::terminal::size().unwrap();
+        print!(
+            "\x1b[?2026h\x1b[H\x1b[2JHello 世界\r\nsize {w}x{h}\r\n{value}\x1b[{};1H{}\r\n❯ prompt\x1b[?2026l",
+            h - 3,
+            "─".repeat(w as usize)
+        );
+        io::stdout().flush().unwrap();
+        let n = input.read(&mut buf).unwrap();
+        if n == 0 || buf[..n].contains(&b'!') {
+            std::process::exit(7)
+        }
+        value.push_str(&String::from_utf8_lossy(&buf[..n]).escape_debug().to_string());
+    }
+}
+fn launch(extra: &[&str]) -> Result<(Session, tempfile::TempDir)> {
+    let tmp = tempfile::tempdir()?;
+    let mut cmd = wrapper()?;
+    cmd.env("XMAS_CLAUDE_BIN", env::current_exe()?);
+    cmd.env("XMAS_HOME", tmp.path());
+    cmd.env("CLAUDE_CONFIG_DIR", tmp.path());
+    cmd.args(["--claude", "--xmas-no-settings"]);
+    cmd.args(extra);
+    cmd.args(["--", "--exact", "fixture", "--ignored", "--nocapture"]);
+    let mut s = Session::new(cmd, 100, 30)?;
+    s.until(|text| text.contains("❯ prompt"))?;
+    Ok((s, tmp))
+}
+#[test]
+fn interactive() -> Result<()> {
+    let (mut s, tmp) = launch(&["--max"])?;
+    let text = s.text();
+    assert!(text.contains("Hello 世界") && text.contains("size 100x29") && text.contains("Christmas") && text.contains('━'));
+    assert!(s.screen.mode().contains(TermMode::ALT_SCREEN | TermMode::SGR_MOUSE | TermMode::BRACKETED_PASTE));
+    s.writer.write_all(b"typing")?;
+    s.until(|text| text.contains("typing"))?;
+    s.writer.write_all(b"\x1b\x13")?;
+    s.until(|text| text.contains("snow off"))?;
+    fs::write(tmp.path().join("config.json"), r#"{"band":{"enabled":false},"lights":{"enabled":false}}"#)?;
+    s.until(|text| !text.contains('━') && !text.contains("Christmas"))?;
+    s.master.resize(size(120, 38))?;
+    s.screen.resize(TermSize::new(120, 38));
+    s.pump(300)?;
+    s.writer.write_all(b"a")?;
+    s.until(|text| text.contains("size 120x38"))?;
+    s.writer.write_all(b"!")?;
+    let start = Instant::now();
+    loop {
+        s.pump(50)?;
+        if let Some(status) = s.child.try_wait()? {
+            assert_eq!(status.exit_code(), 7);
+            break;
+        }
+        ensure!(start.elapsed() < Duration::from_secs(5), "timeout")
+    }
+    s.pump(100)?;
+    assert!(!s.screen.mode().intersects(TermMode::ALT_SCREEN | TermMode::SGR_MOUSE));
+    Ok(())
+}
+#[test]
+fn plain() -> Result<()> {
+    let (mut s, _tmp) = launch(&["--xmas-plain"])?;
+    assert!(!s.text().contains('━'));
+    assert!(s.text().contains("size 100x30"));
+    s.writer.write_all(b"!")?;
+    Ok(())
+}

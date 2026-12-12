@@ -1,0 +1,36 @@
+{
+  "theme": "custom:xmas-winter",
+  "tui": "fullscreen",
+  "spinnerVerbs": {
+    "mode": "replace",
+    "verbs": [
+      "Caroling",
+      "Sleighing",
+      "Wrapping presents",
+      "Trimming the tree",
+      "Decking the halls",
+      "Stirring the cocoa",
+      "Roasting chestnuts",
+      "Hanging stockings",
+      "Baking gingerbread",
+      "Checking the list twice",
+      "Stringing lights",
+      "Building a snowman",
+      "Brewing mulled cider",
+      "Frosting cookies",
+      "Feeding the reindeer",
+      "Shaking the snow globe"
+    ]
+  },
+  "spinnerTipsOverride": {
+    "excludeDefault": true,
+    "label": "Winter tip",
+    "tips": [
+      "Bundle up: cocoa tastes better while the tests run.",
+      "Santa checks the list twice. So should you, with /code-review.",
+      "Every snowflake is unique, and so is every bug.",
+      "Keep your commits small, like stocking stuffers.",
+      "Naughty or nice? Run the tests to find out."
+    ]
+  }
+}
