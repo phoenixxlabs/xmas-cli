@@ -25,7 +25,7 @@ impl EventListener for Proxy {
 pub struct Session {
     pub screen: Term<Proxy>,
     pub child: Box<dyn Child + Send + Sync>,
-    #[cfg_attr(not(test), allow(dead_code))] // Keep the PTY open while reading frames.
+    #[allow(dead_code)] // Keep the PTY open while reading frames.
     pub master: Box<dyn MasterPty + Send>,
     pub writer: Box<dyn Write + Send>,
     reader: Receiver<Vec<u8>>,

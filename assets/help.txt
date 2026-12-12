@@ -15,9 +15,10 @@
   --xmas-no-settings         Skip Claude settings injection
   --xmas-log[=path]          Enable diagnostic logging
   --xmas-doctor              Check PTY, binaries, settings and config
-  --xmas-update              Install the latest Rust version with Cargo
+  --xmas-update              Open the latest Windows installer
   --xmas-config              Print config path
   --xmas-version             Print version
 
+xmas-cli by Phoenixx (PhoenixxLabs) · PolyForm Noncommercial 1.0.0
 Other arguments pass through to the agent. Use -- to end wrapper options.
 Ctrl+Alt+S snow · L lights · P look · R sleigh · V visitor

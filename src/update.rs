@@ -50,6 +50,7 @@ fn stale(v: &Value) -> bool {
 
 fn get(url: &str) -> Option<String> {
     ureq::get(url)
+        .header("User-Agent", concat!("xmas-cli/", env!("CARGO_PKG_VERSION")))
         .config()
         .timeout_global(Some(Duration::from_secs(4)))
         .build()
@@ -62,14 +63,47 @@ fn get(url: &str) -> Option<String> {
         .ok()
 }
 
+const REPO: &str = "phoenixxlabs/xmas-cli";
+const SETUP: &str = "https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-setup.exe";
+
+fn stable_tag(tag: &str) -> Option<&str> {
+    let number = tag.trim().strip_prefix('v')?;
+    (version(number)? == number).then_some(number)
+}
+
+fn latest_release() -> Option<String> {
+    // The public endpoint needs no credentials. For a private installation
+    // the GitHub CLI can read the release using its own signed-in session.
+    if let Some(body) = get(&format!("https://api.github.com/repos/{REPO}/releases/latest"))
+        && let Ok(data) = serde_json::from_str::<Value>(&body)
+        && let Some(tag) = data["tag_name"].as_str()
+        && let Some(number) = stable_tag(tag)
+    {
+        return Some(number.to_owned());
+    }
+    let output = Command::new("gh")
+        .args(["release", "view", "--repo", REPO, "--json", "tagName", "--jq", ".tagName"])
+        .env("GH_PROMPT_DISABLED", "1")
+        .env("GH_NO_UPDATE_NOTIFIER", "1")
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    stable_tag(std::str::from_utf8(&output.stdout).ok()?).map(String::from)
+}
+
 pub fn known(refresh: bool) -> Option<String> {
     let mut v = read("update.json");
-    if refresh
-        && stale(&v)
-        && let Some(s) = get("https://raw.githubusercontent.com/phoenixxlabs/xmas-cli/main/Cargo.toml")
-        && let Some(latest) = s.lines().find(|l| l.starts_with("version =")).and_then(version)
-    {
-        v = json!({"latest": latest, "checkedAt": chrono::Utc::now().timestamp_millis()});
+    if v["source"] != "releases" {
+        v = json!({});
+    }
+    if refresh && stale(&v) {
+        if let Some(latest) = latest_release() {
+            v["latest"] = json!(latest)
+        }
+        v["source"] = json!("releases");
+        v["checkedAt"] = json!(chrono::Utc::now().timestamp_millis());
         save("update.json", &v);
     }
     v["latest"].as_str().filter(|s| newer(s, VERSION)).map(String::from)
@@ -162,10 +196,9 @@ pub fn background(agent: &str, bin: &Path) -> Option<String> {
 }
 
 pub fn install(c: &Config) -> anyhow::Result<i32> {
-    let status =
-        Command::new("cargo").args(["install", "--locked", "--git", env!("CARGO_PKG_REPOSITORY"), "--bin", "xmas", "--force"]).status()?;
-    if !status.success() {
-        return Ok(1);
+    println!("Download xmas Setup for Windows x64\n{SETUP}");
+    if cfg!(windows) && tty() {
+        open::that_detached(SETUP)?;
     }
     for a in ["claude", "codex"] {
         if let Some(bin) = cli::binary(a, c) {
@@ -178,6 +211,9 @@ pub fn install(c: &Config) -> anyhow::Result<i32> {
 
 #[test]
 fn versions() {
+    assert_eq!(stable_tag("v0.3.1\r\n"), Some("0.3.1"));
+    assert!(stable_tag("v0.3.1-beta.1").is_none());
+    assert!(stable_tag("unpublished").is_none());
     assert!(newer("v1.10.1", "1.9.9"));
     assert!(!newer("foo", "1.0.0"));
     assert_eq!(version("codex-cli 0.90.1"), Some("0.90.1"))
