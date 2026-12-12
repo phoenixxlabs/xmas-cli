@@ -31,7 +31,10 @@ fn update_prints_status_and_exits_from_an_interactive_prompt() -> Result<()> {
     assert!(screen.contains(concat!("Installed    xmas ", env!("CARGO_PKG_VERSION"))), "{screen}");
     // The check must also return to the shell when both feeds are offline.
     match status.exit_code() {
-        0 => assert!(screen.contains("Latest       xmas "), "{screen}"),
+        0 => {
+            assert!(screen.contains("Latest       xmas "), "{screen}");
+            assert!(!screen.contains("https://") && !screen.contains("Downloading"), "{screen}");
+        }
         1 => assert!(screen.contains("could not verify the latest release"), "{screen}"),
         code => panic!("unexpected --update exit code {code}\n{screen}"),
     }

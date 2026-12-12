@@ -19,7 +19,10 @@ parts of an initial user message.
 ## Updates
 
 xmas checks the PhoenixxLabs CDN and falls back to GitHub Releases. It accepts only
-stable version tags with a single xmas installer, a bounded size and a SHA-256 digest.
+stable version tags with a single matching platform ZIP, a bounded size and a SHA-256 digest.
 Agent version checks use the npm registry. Set `XMAS_NO_UPDATE_CHECK=1` to turn
 off background checks. Run `xmas --update` for a fresh check without installing
-anything. The separate `--xmas-update` command provides a platform-specific GitHub download. Agent installations require a separate confirmation.
+anything. Run `xmas --xmas-update` to replace the active executable. It verifies
+the archive against the size and SHA-256 digest from the release feed before
+running the staged binary to check its version. This relies on the integrity of
+the release feed. Agent installations require a separate confirmation.

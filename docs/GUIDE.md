@@ -131,13 +131,18 @@ Edit `~/.xmas/config.json` to change the display while xmas is running. Unknown 
 
 Run `xmas --update` to compare installed and latest versions immediately. This command
 does not launch an agent or install anything. The [PhoenixxLabs feed](https://cdn.phoenixxlabs.com/xmas-cli/latest.json)
-mirrors stable GitHub releases every five minutes. If the feed is unavailable, xmas
+mirrors stable GitHub releases every minute. If the feed is unavailable, xmas
 checks GitHub directly. Interactive sessions check for xmas and agent updates once a day.
 Set `"updateCheck": false` or `XMAS_NO_UPDATE_CHECK=1` to disable background checks.
 
-Run `xmas --xmas-update` for the Windows installer or the native Linux or macOS ZIP.
-Run Setup on Windows or replace the previously installed executable on Unix. Agent updates require a separate yes. A decline lasts until the next
-version. Automatic Codex installation is only available for recognised npm installations.
+Run `xmas --xmas-update` to install the latest stable version directly in your terminal.
+xmas verifies the archive size, SHA-256 digest and executable version, then replaces
+the copy you launched. Its directory must be writable. Existing sessions keep running.
+Your settings stay in place. Releases before 0.4.1 need a one-time upgrade via
+[Releases](https://github.com/phoenixxlabs/xmas-cli/releases/latest) or Cargo.
+
+Use `xmas --xmas-update-agents` to check Claude and Codex separately. Agent updates
+require confirmation. A decline lasts until the next version. Automatic Codex installation is only available for recognised npm installations.
 
 ## Terminal support
 

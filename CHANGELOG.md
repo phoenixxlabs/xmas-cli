@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- Install the latest stable xmas in place with `xmas --xmas-update` on Windows, Linux and macOS.
+- Keep `xmas --update` as a text-only check. Check agents separately with `xmas --xmas-update-agents`.
+- Verify archive size, SHA-256 and the staged executable version before replacing xmas.
+
 ## 0.4.0
 
 Native builds for Linux x64, Linux ARM64, Apple silicon and Intel Macs join Windows x64.

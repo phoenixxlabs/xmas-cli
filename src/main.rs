@@ -9,6 +9,7 @@ mod links;
 mod platform;
 mod release;
 mod screen;
+mod self_update;
 mod sessions;
 mod setup;
 mod snow;
@@ -100,7 +101,8 @@ fn run() -> Result<i32> {
             style::help();
             return Ok(0);
         }
-        "check-update" => return update::check(),
+        "check-update" => return update::check(false),
+        "update" => return update::check(true),
         "config" => {
             println!("{}", config::path().display());
             return Ok(0);
@@ -120,7 +122,7 @@ fn run() -> Result<i32> {
             }
             return Ok(if p.action == "doctor" { doctor(&c) } else { 0 });
         }
-        "update" => return update::install(&c),
+        "update-agents" => return update::agents(&c),
         _ => (),
     }
     if p.rest.first().is_some_and(|a| a == "sessions") {
