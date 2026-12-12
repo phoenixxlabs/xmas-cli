@@ -12,6 +12,16 @@ For a portable copy, extract the ZIP on the [Releases page](https://github.com/p
 and run `.\xmas.exe --safe` in that folder. To verify Setup manually, compare
 `Get-FileHash .\xmas-setup.exe -Algorithm SHA256` with the first field of `xmas-setup.exe.sha256`.
 
+On Linux or macOS, run `uname -m`. Choose x64 for `x86_64` and ARM64 for
+`arm64` or `aarch64`. Download the ZIP and its matching `.sha256` file from
+[Releases](https://github.com/phoenixxlabs/xmas-cli/releases/latest). For example,
+on Apple silicon, run `shasum -a 256 -c xmas-macos-arm64.zip.sha256` before
+extracting. On Linux, use `sha256sum -c` with the corresponding checksum file.
+Run the included `./xmas` or follow the [per-user instructions](../README.md#install-on-macos-or-linux).
+To remove that installation, delete only `~/.local/bin/xmas`. Configuration remains
+in `~/.xmas`. macOS downloads are not notarized. To build from a source checkout
+with stable Rust, a C toolchain and CMake, run `cargo install --locked --path .`.
+
 ## Commands
 
 | Command                 | What it does                                           |
@@ -125,13 +135,13 @@ mirrors stable GitHub releases every five minutes. If the feed is unavailable, x
 checks GitHub directly. Interactive sessions check for xmas and agent updates once a day.
 Set `"updateCheck": false` or `XMAS_NO_UPDATE_CHECK=1` to disable background checks.
 
-Run `xmas --xmas-update` from a terminal to open the latest Setup download. Run Setup to
-apply the update. Agent updates require a separate yes. A decline lasts until the next
+Run `xmas --xmas-update` for the Windows installer or the native Linux or macOS ZIP.
+Run Setup on Windows or replace the previously installed executable on Unix. Agent updates require a separate yes. A decline lasts until the next
 version. Automatic Codex installation is only available for recognised npm installations.
 
 ## Terminal support
 
 Use a UTF-8 terminal with true colour and a monospace font that covers block, braille and
-box-drawing characters. Windows x64 with ConPTY is the primary platform. Kitty graphics and
+box-drawing characters. Windows uses ConPTY. Linux and macOS use native pseudo-terminals. Kitty graphics and
 keyboard extensions are outside the wrapper’s terminal protocol. Ctrl+click opens web links
 and existing paths. If the terminal reserves a hotkey, change its binding in `hotkeys`.

@@ -140,6 +140,16 @@ impl Options {
     }
 }
 
+fn executable(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        path.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
+    path.is_file()
+}
+
 pub fn binary(agent: &str, c: &Config) -> Option<PathBuf> {
     let configured = if agent == "claude" { &c.claude.bin } else { &c.codex.bin };
     for p in [env::var_os(format!("XMAS_{}_BIN", agent.to_uppercase())).map(PathBuf::from), configured.clone()].into_iter().flatten() {
@@ -160,7 +170,7 @@ pub fn binary(agent: &str, c: &Config) -> Option<PathBuf> {
     for dir in dirs {
         if !cfg!(windows) {
             let p = dir.join(agent);
-            if p.is_file() {
+            if executable(&p) {
                 return Some(p);
             }
             continue;

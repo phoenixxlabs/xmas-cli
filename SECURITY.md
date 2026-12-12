@@ -22,5 +22,4 @@ xmas checks the PhoenixxLabs CDN and falls back to GitHub Releases. It accepts o
 stable version tags with a single xmas installer, a bounded size and a SHA-256 digest.
 Agent version checks use the npm registry. Set `XMAS_NO_UPDATE_CHECK=1` to turn
 off background checks. Run `xmas --update` for a fresh check without installing
-anything. The separate `--xmas-update` command opens the latest Windows installer
-on GitHub. Agent installations require a separate confirmation.
+anything. The separate `--xmas-update` command provides a platform-specific GitHub download. Agent installations require a separate confirmation.

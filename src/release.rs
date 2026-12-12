@@ -33,7 +33,7 @@ pub fn stable_tag(tag: &str) -> Option<&str> {
 
 impl Release {
     pub fn version(&self) -> Option<&str> {
-        let mut installers = self.assets.iter().filter(|a| a.name == "xmas-setup.exe");
+        let mut installers = self.assets.iter().filter(|a| a.name == crate::platform::target().1);
         let installer = installers.next()?;
         let hash = installer.digest.as_deref()?.strip_prefix("sha256:")?;
         if self.draft
@@ -52,7 +52,7 @@ impl Release {
 #[test]
 fn only_stable_releases_with_one_valid_installer() {
     let valid = serde_json::json!({"tag_name":"v1.2.3","draft":false,"prerelease":false,
-        "assets":[{"name":"xmas-setup.exe","size":1000,"digest":format!("sha256:{}", "c".repeat(64))}]});
+        "assets":[{"name":crate::platform::target().1,"size":1000,"digest":format!("sha256:{}", "c".repeat(64))}]});
     let version = |data| serde_json::from_value::<Release>(data).unwrap().version().map(String::from);
     assert_eq!(version(valid.clone()).as_deref(), Some("1.2.3"));
     for key in ["draft", "prerelease"] {

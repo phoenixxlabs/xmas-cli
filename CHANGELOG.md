@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+Native builds for Linux x64, Linux ARM64, Apple silicon and Intel Macs join Windows x64.
+Each ZIP includes the executable, documentation, licences and third-party notices.
+Use `xmas --update` to check for releases and `xmas --xmas-update` to get the download
+for your system. The macOS builds are not notarized.
+
+[Installation and downloads](https://github.com/phoenixxlabs/xmas-cli#install)
+
 ## 0.3.4
 
 Run `xmas --update` for a fresh version check without installing anything.

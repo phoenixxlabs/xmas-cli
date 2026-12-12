@@ -1,13 +1,15 @@
 # Releasing xmas
 
-A push to `main` runs the Windows build and tests. The `check` job verifies the version,
+A push to `main` runs Windows x64, Linux x64 and ARM64, and macOS Intel and Apple silicon builds.
+Each native job tests a real pseudo-terminal, packages an executable and verifies the extracted file.
+Publishing depends on all five jobs. The `check` job verifies the version,
 hashes the ZIP and runs the extracted executable. It uploads that exact package for the
 release job. Pull requests and manual CI runs can build packages but cannot publish them.
 
 ## Distribution
 
 The PhoenixxLabs CDN polls public stable releases every minute. It verifies
-GitHub asset digests, both checksum files and the copy of the ZIP embedded in Setup
+GitHub asset digests, each checksum file and the copy of the ZIP embedded in Setup
 before publishing [latest.json](https://cdn.phoenixxlabs.com/xmas-cli/latest.json).
 Versioned files are immutable. Run `xmas --update` to check the published version.
 The server needs no GitHub account or upload token.
