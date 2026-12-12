@@ -55,7 +55,9 @@ impl Options {
                 "--santa" => p.santa = true,
                 "--sleigh" => p.sleigh = true,
                 "--no-snow" | "--no-lights" | "--no-logo" | "--band" => p.effects.push(s),
-                "--xmas-config" | "--xmas-update" | "--xmas-help" | "--xmas-version" | "--xmas-doctor" => p.action = s[7..].into(),
+                "--xmas-config" | "--xmas-update-agents" | "--xmas-update" | "--xmas-help" | "--xmas-version" | "--xmas-doctor" => {
+                    p.action = s[7..].into()
+                }
                 "--xmas-log" => p.log = Some(config::home("xmas").join("xmas.log")),
                 _ if s.starts_with("--xmas-log=") => p.log = Some(s[11..].into()),
                 _ => p.rest.push(s),
@@ -225,6 +227,8 @@ mod tests {
         }
         assert!(!parse("exec hi").interactive("codex"));
         assert_eq!(parse("--update").action, "check-update");
+        assert_eq!(parse("--xmas-update").action, "update");
+        assert_eq!(parse("--xmas-update-agents").action, "update-agents");
         assert_eq!(parse("-- --update").rest, ["--update"]);
         assert_eq!(parse("-- --safe --max").rest, ["--safe", "--max"]);
     }

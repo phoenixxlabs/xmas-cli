@@ -94,7 +94,8 @@ directly whenever you want the original display.
 | `xmas --calm` | Use lighter snow and fewer animations |
 | `xmas --sleigh --santa` | Call the sleigh and Santa |
 | `xmas --update` | Check the installed version against the latest stable release |
-| `xmas --xmas-update` | Get the latest download for your platform |
+| `xmas --xmas-update` | Install the latest stable xmas in place from the terminal |
+| `xmas --xmas-update-agents` | Check Claude and Codex separately and prompt before installing |
 | `xmas --xmas-help` | Show all wrapper options |
 
 Press **Ctrl+Alt+P** to cycle through the three looks. Toggle snow with **Ctrl+Alt+S**

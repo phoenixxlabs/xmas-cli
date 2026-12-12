@@ -1,6 +1,6 @@
 [package]
 name = "xmas-cli"
-version = "0.4.0"
+version = "0.4.1"
 license-file = "LICENSE"
 repository = "https://github.com/phoenixxlabs/xmas-cli"
 authors = ["Phoenixx <phoenixx@phoenixxlabs.com>"]
@@ -48,19 +48,20 @@ unicode-width = "0.2"
 url = "2"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 walkdir = "3"
+sha2 = "0.11"
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(windows)'.dependencies]
+self-replace = "1.5.1"
+winreg = "0.56"
 windows-sys = { version = "0.101", features = ["Win32_System_Console"] }
 
 [dev-dependencies]
 fontdue = "0.9"
 png = "0.18"
-sha2 = "0.11"
-zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 windows-sys = { version = "0.101", features = ["Win32_UI_WindowsAndMessaging"] }
-winreg = "0.56"
 
 [profile.release]
 opt-level = 3

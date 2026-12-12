@@ -64,15 +64,15 @@ fn get(url: &str) -> Option<String> {
         .ok()
 }
 
-fn latest_release() -> Option<(String, &'static str)> {
+fn latest_release() -> Option<(Release, &'static str)> {
     for (url, source) in
         [(CDN, "PhoenixxLabs CDN"), ("https://api.github.com/repos/phoenixxlabs/xmas-cli/releases/latest", "GitHub Releases")]
     {
         if let Some(body) = get(url)
             && let Ok(release) = serde_json::from_str::<Release>(&body)
-            && let Some(number) = release.version()
+            && release.version().is_some()
         {
-            return Some((number.to_owned(), source));
+            return Some((release, source));
         }
     }
     None
@@ -83,22 +83,22 @@ fn cache_release(latest: &str) {
 }
 
 // Always check now, even if a background check ran earlier today.
-pub fn check() -> anyhow::Result<i32> {
+pub fn check(install: bool) -> anyhow::Result<i32> {
     println!("Installed    xmas {VERSION}");
-    let (latest, source) = latest_release().ok_or_else(|| {
+    let (release, source) = latest_release().ok_or_else(|| {
         anyhow::anyhow!("could not verify the latest release. Try again later or visit https://github.com/{REPO}/releases/latest")
     })?;
-    cache_release(&latest);
+    let latest = release.version().expect("validated release");
+    cache_release(latest);
     println!("Latest       xmas {latest} ({source})");
-    if newer(&latest, VERSION) {
-        let asset = crate::platform::target().1;
-        let url = if source == "PhoenixxLabs CDN" {
-            format!("https://cdn.phoenixxlabs.com/xmas-cli/{latest}/{asset}")
+    if newer(latest, VERSION) {
+        if install {
+            crate::self_update::install(&release, source == "PhoenixxLabs CDN")?;
+            println!("Updated xmas {VERSION} to {latest}. New sessions will use it.");
         } else {
-            format!("https://github.com/{REPO}/releases/download/v{latest}/{asset}")
-        };
-        println!("Update available. Download it below or run xmas --xmas-update.\n{url}");
-    } else if newer(VERSION, &latest) {
+            println!("Update available. Run xmas --xmas-update to install.");
+        }
+    } else if newer(VERSION, latest) {
         println!("This build is newer than the latest stable release.");
     } else {
         println!("xmas is up to date.");
@@ -112,8 +112,8 @@ pub fn known(refresh: bool) -> Option<String> {
         v = json!({});
     }
     if refresh && stale(&v) {
-        if let Some((latest, _)) = latest_release() {
-            v["latest"] = json!(latest)
+        if let Some((release, _)) = latest_release() {
+            v["latest"] = json!(release.version())
         }
         v["source"] = json!("releases");
         v["checkedAt"] = json!(chrono::Utc::now().timestamp_millis());
@@ -208,15 +208,7 @@ pub fn background(agent: &str, bin: &Path) -> Option<String> {
     latest
 }
 
-pub fn install(c: &Config) -> anyhow::Result<i32> {
-    let asset = crate::platform::target().1;
-    anyhow::ensure!(!asset.is_empty(), "no prebuilt download for this platform");
-    let url = format!("https://github.com/{REPO}/releases/latest/download/{asset}");
-    println!("Download {asset}\n{url}");
-    if tty() && (cfg!(windows) || cfg!(target_os = "macos") || env::var_os("DISPLAY").is_some() || env::var_os("WAYLAND_DISPLAY").is_some())
-    {
-        open::that_detached(&url)?;
-    }
+pub fn agents(c: &Config) -> anyhow::Result<i32> {
     for a in ["claude", "codex"] {
         if let Some(bin) = cli::binary(a, c) {
             refresh_agent(a, &bin, true);
