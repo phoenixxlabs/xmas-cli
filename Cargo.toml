@@ -47,7 +47,7 @@ tempfile = "3"
 unicode-width = "0.2"
 url = "2"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
-walkdir = "2"
+walkdir = "3"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
