@@ -75,6 +75,7 @@ fn main() -> Result<()> {
     for file in [
         "README.md",
         "LICENSE",
+        "COMMERCIAL-LICENSE.md",
         "CHANGELOG.md",
         "SECURITY.md",
         "CONTRIBUTING.md",

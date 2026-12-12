@@ -8,7 +8,7 @@ Windows SDK and CMake. Windows x64 is the primary development target.
 ```powershell
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
+cargo test --locked --all-targets
 cargo build --release --locked
 ```
 
@@ -38,4 +38,7 @@ directory and `--dump` for text output. To capture a second frame, use `--type`,
 and `--out2`. A third frame uses `--then2` and `--out3`. Delays are in milliseconds.
 
 Keep account details, real prompts and session IDs out of public examples.
+Contributions must be yours to license under [the project terms](LICENSE), including
+the [credited wrapper exception](COMMERCIAL-LICENSE.md).
+
 See the [architecture notes](docs/ARCHITECTURE.md) and [security policy](SECURITY.md).
