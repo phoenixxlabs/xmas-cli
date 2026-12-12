@@ -6,7 +6,7 @@ release job. Pull requests and manual CI runs can build packages but cannot publ
 
 ## Distribution
 
-The PhoenixxLabs CDN polls public stable releases every five minutes. It verifies
+The PhoenixxLabs CDN polls public stable releases every minute. It verifies
 GitHub asset digests, both checksum files and the copy of the ZIP embedded in Setup
 before publishing [latest.json](https://cdn.phoenixxlabs.com/xmas-cli/latest.json).
 Versioned files are immutable. Run `xmas --update` to check the published version.
