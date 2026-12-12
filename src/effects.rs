@@ -293,30 +293,31 @@ impl Mark {
         }
     }
 
-    fn draw(&self, g: &mut Grid, lights: bool, t: f64, floor: usize) {
+    fn position(&self, g: &Grid) -> Option<(usize, usize)> {
         if self.art.is_empty() {
-            return;
+            return None;
         }
         let (a, b, x, y) = self.bounds;
         let offset = |lo: usize, hi: usize, old: usize, len: usize| {
             let free = len.checked_sub(hi - lo)?;
             Some(if len != old && lo.abs_diff(old - hi) <= 2 { free / 2 } else { lo.min(free) })
         };
-        let Some(left) = offset(a, x, self.size.0, g[0].len()) else {
-            return;
-        };
-        let Some(top) = offset(b, y, self.size.1, g.len()) else {
-            return;
-        };
-        let floor = floor.min(g.len());
-        let width = x - a;
-        let text_end = |r: usize| self.text_ends.get(r).copied().unwrap_or(0);
-        // Seat the cuff over the second row of the knot. Paint it first
-        // so both the live and cached logo respect the same silhouette.
+        Some((offset(a, x, self.size.0, g[0].len())?, offset(b, y, self.size.1, g.len())?))
+    }
+
+    fn draw_hat(&self, g: &mut Grid, floor: usize) {
+        let Some((left, top)) = self.position(g) else { return };
+        let width = self.bounds.2 - self.bounds.0;
+        // Seat the cuff over the second row of the knot.
         if width >= 24 && top >= 5 && top + 1 < floor {
             let start = (left + width / 2 - 9).min(g[0].len() - 24);
             self.hat(&mut g[top - 4..top + 2], start, top - 4);
         }
+    }
+
+    fn draw(&self, g: &mut Grid, lights: bool, t: f64, floor: usize) {
+        let Some((left, top)) = self.position(g) else { return };
+        let text_end = |r: usize| self.text_ends.get(r).copied().unwrap_or(0);
         let pine = [0x185144, 0x21614e, 0x49746b];
         let bulbs = std::array::from_fn::<_, 4, _>(|i| {
             let phase = (t * 4.).floor() * 0.45 + i as f64 * 1.57;
@@ -326,7 +327,7 @@ impl Mark {
             if top + r >= floor {
                 break;
             }
-            let col = left + (x - a);
+            let col = left + (x - self.bounds.0);
             if col < text_end(top + r) {
                 continue;
             }
@@ -451,6 +452,11 @@ impl Effects {
                 self.snow.gust = 1.2
             }
             self.sprites.celebrate(t)
+        }
+        // Snow, drifts and sprites only paint blank cells. Give the hat
+        // priority over all three while keeping it behind terminal output.
+        if self.codex && c.codex.logo {
+            self.mark.draw_hat(g, scene.floor);
         }
         if c.lights.enabled {
             lights(g, scene, t, c.lights.spacing)

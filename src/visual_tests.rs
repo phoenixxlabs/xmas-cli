@@ -87,12 +87,14 @@ fn codex_live_logo_and_background_share_the_same_position() {
         startup[y - 1][x + 10].c = '⠉';
         startup[y + 16][x + 10].c = '⠤';
         mark.capture(&startup);
+        mark.draw_hat(&mut startup, h - 4);
         mark.draw(&mut startup, true, 0., h - 4);
         assert_eq!(startup[y][x + 16].c, '█');
         assert!(startup[y + 1].iter().any(|c| c.c == '●'));
         assert!(startup[y + 17..].iter().flatten().all(blank));
         let mut cleared = grid(w, h);
         mark.capture(&cleared);
+        mark.draw_hat(&mut cleared, h - 4);
         mark.draw(&mut cleared, true, 0., h - 4);
         assert!(startup == cleared);
     }
@@ -109,24 +111,59 @@ fn codex_wreath_respects_lights_text_and_composer() {
     let mut lit = grid(80, 24);
     lit[9][25].c = 'a';
     mark.capture(&lit);
+    mark.draw_hat(&mut lit, 14);
     mark.draw(&mut lit, true, 0., 14);
     assert!(text(&lit[9]).contains('▐'));
     assert_eq!(lit[9][40].c, '█');
     assert_eq!(lit[9][25].c, 'a');
     assert!(lit[14..].iter().flatten().all(blank));
     let mut later = grid(80, 24);
+    mark.draw_hat(&mut later, 14);
     mark.draw(&mut later, true, 1., 14);
     assert!(lit.iter().flatten().zip(later.iter().flatten()).any(|(a, b)| a.c == '●' && a.fg != b.fg));
     let mut unlit = grid(80, 24);
     write(&mut unlit[5][42..], "Chat");
     write(&mut unlit[10][24..], "one two");
     mark.capture(&unlit);
+    mark.draw_hat(&mut unlit, 24);
     mark.draw(&mut unlit, false, 1., 24);
     assert!(unlit[7].iter().all(blank));
     assert_eq!(text(&unlit[5]).trim(), "Chat");
     assert!(blank(&unlit[10][27]));
     assert_eq!(text(&unlit[8]), text(&base[8]));
     assert!(unlit.iter().flatten().all(|c| c.c != '●'));
+}
+
+#[test]
+fn snow_never_changes_hat_pixels() {
+    let mut c = resolve(&json!({}), None);
+    let mut fx = Effects::new(&c, &Options::default(), "codex", None);
+    let mut startup = grid(80, 24);
+    for row in &mut startup[8..16] {
+        write(&mut row[24..], &"⣿".repeat(32));
+    }
+    fx.scan(&mut startup, &c);
+    let mut base = grid(80, 24);
+    fx.scan(&mut base, &c);
+    let mut expected = base.clone();
+    fx.mark.draw_hat(&mut expected, 24);
+    assert_eq!(expected[9][40].c, '█');
+    c.snow.enabled = true;
+    c.snow.clearance = 0;
+    c.snow.density = 1.;
+    for i in 0..60 {
+        let mut frame = base.clone();
+        fx.draw(&mut frame, &c, i as f64 / 20., 0, None);
+        for (hat, actual) in expected.iter().flatten().zip(frame.iter().flatten()) {
+            if !blank(hat) {
+                assert_eq!(actual, hat);
+            }
+        }
+    }
+    write(&mut base[6][40..], "Output");
+    fx.scan(&mut base, &c);
+    fx.draw(&mut base, &c, 3., 0, None);
+    assert!(text(&base[6]).contains("Output"));
 }
 
 #[test]
