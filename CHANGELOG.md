@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.4
+
+Run `xmas --update` for a fresh version check without installing anything.
+The CLI checks the PhoenixxLabs CDN first and falls back to GitHub Releases.
+The Windows build now uses windows-sys 0.101.0 and walkdir 3.1.0.
+
+[Download xmas Setup for Windows x64](https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-setup.exe)
+
 ## 0.3.3
 
 Run `xmas` to detect Claude Code and Codex and save your preferred agent.

@@ -18,7 +18,9 @@ parts of an initial user message.
 
 ## Updates
 
-Version checks contact GitHub and the npm registry. Set `XMAS_NO_UPDATE_CHECK=1` to turn
-off background checks. The explicit `--xmas-update` command opens the latest Windows
-installer on GitHub. For a private release, the version check can use an existing GitHub
-CLI login. Agent installations require a separate confirmation.
+xmas checks the PhoenixxLabs CDN and falls back to GitHub Releases. It accepts only
+stable version tags with a single xmas installer, a bounded size and a SHA-256 digest.
+Agent version checks use the npm registry. Set `XMAS_NO_UPDATE_CHECK=1` to turn
+off background checks. Run `xmas --update` for a fresh check without installing
+anything. The separate `--xmas-update` command opens the latest Windows installer
+on GitHub. Agent installations require a separate confirmation.

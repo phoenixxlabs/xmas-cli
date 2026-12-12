@@ -119,8 +119,10 @@ Edit `~/.xmas/config.json` to change the display while xmas is running. Unknown 
 
 ## Updates
 
-Interactive sessions check the latest stable GitHub release and the selected agent’s npm
-version once a day. For private repositories xmas can use an already signed-in GitHub CLI.
+Run `xmas --update` to compare installed and latest versions immediately. This command
+does not launch an agent or install anything. The [PhoenixxLabs feed](https://cdn.phoenixxlabs.com/xmas-cli/latest.json)
+mirrors stable GitHub releases every five minutes. If the feed is unavailable, xmas
+checks GitHub directly. Interactive sessions check for xmas and agent updates once a day.
 Set `"updateCheck": false` or `XMAS_NO_UPDATE_CHECK=1` to disable background checks.
 
 Run `xmas --xmas-update` from a terminal to open the latest Setup download. Run Setup to

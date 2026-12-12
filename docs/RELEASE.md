@@ -4,6 +4,14 @@ A push to `main` runs the Windows build and tests. The `check` job verifies the 
 hashes the ZIP and runs the extracted executable. It uploads that exact package for the
 release job. Pull requests and manual CI runs can build packages but cannot publish them.
 
+## Distribution
+
+The PhoenixxLabs CDN polls public stable releases every five minutes. It verifies
+GitHub asset digests, both checksum files and the copy of the ZIP embedded in Setup
+before publishing [latest.json](https://cdn.phoenixxlabs.com/xmas-cli/latest.json).
+Versioned files are immutable. Run `xmas --update` to check the published version.
+The server needs no GitHub account or upload token.
+
 ## Prepare a version
 
 1. Change the package version in `Cargo.toml` and run `cargo check` to update `Cargo.lock`.

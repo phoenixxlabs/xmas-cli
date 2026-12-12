@@ -67,6 +67,7 @@ directly whenever you want the original display.
 | `xmas --resume` | Pick a saved session |
 | `xmas --calm` | Use lighter snow and fewer animations |
 | `xmas --sleigh --santa` | Call the sleigh and Santa |
+| `xmas --update` | Check the installed version against the latest stable release |
 | `xmas --xmas-update` | Open the latest installer |
 | `xmas --xmas-help` | Show all wrapper options |
 
