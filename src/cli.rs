@@ -37,7 +37,9 @@ impl Options {
                 }
                 "--claude" | "--codex" => p.agent = Some(s[2..].into()),
                 "--calm" | "--festive" | "--max" => p.preset = Some(s[2..].into()),
-                "--safe" | "--yolo" => p.yolo = Some(s == "--yolo"),
+                "--safe" => p.yolo = Some(false),
+                "--yolo" | "-b" | "-y" => p.yolo = Some(true),
+                "--setup" | "--xmas-setup" => p.action = "setup".into(),
                 "--continue" | "--last" => p.last = true,
                 "--resume" | "-r" => p.resume = Some(a.next_if(|v| !v.starts_with('-')).unwrap_or_default()),
                 "--xmas-default" => {
@@ -217,14 +219,33 @@ mod tests {
     #[test]
     fn launch() {
         let c = config::resolve(&serde_json::json!({}), None);
-        assert!(parse("").args("codex", &c, None).iter().any(|s| s == "--dangerously-bypass-approvals-and-sandbox"));
+        assert!(!parse("").args("codex", &c, None).iter().any(|s| s.starts_with("--dangerously")));
         assert!(!parse("--safe").args("codex", &c, None).iter().any(|s| s.starts_with("--dangerously")));
         assert_eq!(parse("--safe --resume abc").args("claude", &c, None), ["--resume", "abc"]);
         assert_eq!(
-            parse("--last --settings foo").args("claude", &c, Some("x".into())),
+            parse("--yolo --last --settings foo").args("claude", &c, Some("x".into())),
             ["--dangerously-skip-permissions", "--continue", "--settings", "foo"]
         );
         assert!(parse("--last").args("codex", &c, None).ends_with(&["resume".into(), "--last".into()]));
-        assert!(!parse("--sandbox read-only").args("codex", &c, None).iter().any(|s| s.starts_with("--dangerously")));
+        assert!(!parse("-b --sandbox read-only").args("codex", &c, None).iter().any(|s| s.starts_with("--dangerously")));
+    }
+
+    #[test]
+    fn one_run_permissions() {
+        for (agent, bypass) in [("claude", "--dangerously-skip-permissions"), ("codex", "--dangerously-bypass-approvals-and-sandbox")] {
+            for saved in [true, false] {
+                let c = config::resolve(&serde_json::json!({"yolo":saved}), None);
+                let uses = |args: &str| parse(args).args(agent, &c, None).iter().any(|a| a == bypass);
+                assert_eq!(uses(""), saved);
+                assert!(!uses("-b --safe"));
+                for flag in ["-b", "-y", "--yolo"] {
+                    let opts = parse(&format!("--{agent} {flag}"));
+                    assert_eq!(opts.agent.as_deref(), Some(agent));
+                    assert!(opts.rest.is_empty());
+                    assert!(opts.args(agent, &c, None).iter().any(|a| a == bypass));
+                }
+            }
+        }
+        assert_eq!(parse("-- -b -y").rest, ["-b", "-y"]);
     }
 }

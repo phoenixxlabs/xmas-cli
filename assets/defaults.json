@@ -43,7 +43,7 @@
   "updateCheck": true,
   "titlePrefix": "❄ ",
   "agent": "claude",
-  "yolo": true,
+  "yolo": false,
   "codex": {
     "bin": null,
     "logo": true

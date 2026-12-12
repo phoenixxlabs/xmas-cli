@@ -1,8 +1,10 @@
 ❄ xmas  Winter wrapper for Claude Code and Codex
 
-  xmas                       Claude, max look, permission prompts skipped
-  --claude / --codex         Choose an agent
-  --safe / --yolo            Keep or skip permission prompts
+  xmas                       Detect agents on first use, then use saved defaults
+  --setup                    Choose the default agent and permissions again
+  --claude / --codex         Choose an agent for this run
+  --safe                     Keep the agent's own controls for this run
+  -b, -y, --yolo             Skip prompts and bypass the Codex sandbox this run
   --resume [id], -r          Resume a session or open the picker
   --continue, --last         Continue the latest session
   sessions [--all] [-n N]    List saved sessions and IDs

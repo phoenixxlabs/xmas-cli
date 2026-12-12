@@ -8,6 +8,7 @@ mod input;
 mod links;
 mod screen;
 mod sessions;
+mod setup;
 mod snow;
 mod sprites;
 mod style;
@@ -46,7 +47,7 @@ fn defaults(words: &[String]) -> Result<i32> {
     let c = config::resolve(&v, None);
     println!(
         "agent         {}\npermissions   {}\nchange with xmas --xmas-default claude|codex safe|yolo",
-        style::ice(&c.agent),
+        style::ice(if setup::saved_agent(&v).is_some() { &c.agent } else { "auto (choose on first launch)" }),
         style::ice(if c.yolo { "skipped (yolo)" } else { "asked (safe)" })
     );
     Ok(0)
@@ -106,11 +107,8 @@ fn run() -> Result<i32> {
     if let Some(words) = &p.defaults {
         return defaults(words);
     }
-    let file = config::read().unwrap_or_else(|e| {
-        log(e);
-        json!({})
-    });
-    let c = p.config(&file, None);
+    let mut file = config::read()?;
+    let mut c = p.config(&file, None);
     match p.action.as_str() {
         "version" | "doctor" => {
             println!("xmas {VERSION}");
@@ -125,6 +123,27 @@ fn run() -> Result<i32> {
     if p.rest.first().is_some_and(|a| a == "sessions") {
         sessions::show(p.agent.as_deref(), &p.rest);
         return Ok(0);
+    }
+    let setup = p.action == "setup";
+    if setup && !tty() {
+        anyhow::bail!("setup needs an interactive terminal. Use xmas --xmas-default claude|codex safe|yolo in scripts.");
+    }
+    if setup || p.agent.is_none() {
+        let missing = cli::binary(&c.agent, &c).is_none();
+        let unconfigured = setup::saved_agent(&file).is_none();
+        if missing && unconfigured && cli::binary("codex", &c).is_some() {
+            c.agent = "codex".into();
+        }
+        let needs_setup = unconfigured || missing || (!file["yolo"].is_boolean() && p.yolo.is_none());
+        if setup || (needs_setup && tty() && p.interactive(&c.agent)) {
+            if !setup::configure(&mut file, &c, setup, p.yolo.is_none())? {
+                return Ok(127);
+            }
+            if setup {
+                return defaults(&[]);
+            }
+            c = p.config(&file, None);
+        }
     }
     let agent = p.agent.as_ref().unwrap_or(&c.agent).clone();
     let Some(bin) = cli::binary(&agent, &c) else {

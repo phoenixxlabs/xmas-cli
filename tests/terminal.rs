@@ -9,6 +9,48 @@ use std::{
 };
 use support::{Session, size, wrapper};
 
+#[test]
+fn first_launch_selects_once_and_setup_can_change_defaults() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let path = tmp.path().join("config.json");
+    let start = |setup: bool| -> Result<Session> {
+        let mut cmd = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_xmas"));
+        for agent in ["XMAS_CLAUDE_BIN", "XMAS_CODEX_BIN"] {
+            cmd.env(agent, env::current_exe()?);
+        }
+        cmd.env("XMAS_HOME", tmp.path());
+        cmd.env("XMAS_NO_UPDATE_CHECK", "1");
+        if setup {
+            cmd.arg("--setup");
+        } else {
+            cmd.args(["--xmas-no-settings", "--", "--exact", "fixture", "--ignored", "--nocapture"]);
+        }
+        Session::new(cmd, 100, 30)
+    };
+    for first in [true, false] {
+        let mut s = start(false)?;
+        if first {
+            s.until(|t| t.contains("Default agent [1/2]"))?;
+            s.writer.write_all(b"2\r")?;
+            s.until(|t| t.contains("[y/N]"))?;
+            s.writer.write_all(b"\r")?;
+        }
+        s.until(|t| t.contains("❯ prompt"))?;
+        s.writer.write_all(b"!")?;
+        let saved: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
+        assert_eq!(saved, serde_json::json!({"agent":"codex","yolo":false}));
+    }
+    let mut s = start(true)?;
+    s.until(|t| t.contains("Default agent [1/2]"))?;
+    s.writer.write_all(b"1\r")?;
+    s.until(|t| t.contains("[y/N]"))?;
+    s.writer.write_all(b"y\r")?;
+    s.until(|t| t.contains("skipped (yolo)"))?;
+    let saved: serde_json::Value = serde_json::from_slice(&fs::read(path)?)?;
+    assert_eq!(saved, serde_json::json!({"agent":"claude","yolo":true}));
+    Ok(())
+}
+
 // Re-enter this test executable as the child so the suite needs no installed agent.
 #[test]
 #[ignore]
