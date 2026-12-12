@@ -228,6 +228,7 @@ fn band(row: &mut [Cell], t: f64, s: &str) {
 struct Mark {
     art: Vec<(usize, usize, char, u8)>,
     text_ends: Vec<usize>,
+    live: bool,
     bounds: (usize, usize, usize, usize),
     size: (usize, usize),
 }
@@ -236,13 +237,12 @@ impl Mark {
     fn capture(&mut self, g: &Grid) {
         // Measure before snow or sprites are drawn so they can't move the logo.
         self.text_ends.clear();
-        self.text_ends.extend(g.iter().map(|row| row.windows(2).rposition(|pair| pair.iter().all(|c| !blank(c))).map_or(0, |i| i + 4)));
+        let dot = |c: &Cell| ('⠁'..='⣿').contains(&c.c);
+        self.text_ends
+            .extend(g.iter().map(|row| row.windows(2).rposition(|pair| pair.iter().all(|c| !blank(c) && !dot(c))).map_or(0, |i| i + 4)));
+        self.live = false;
         let w = g[0].len();
         let h = g.len();
-        if self.size.0 != 0 && self.size.0 != w {
-            return;
-        }
-        let dot = |c: &Cell| ('⠁'..='⣿').contains(&c.c);
         let mut start = 0;
         let mut count = 0;
         for y in 0..=h {
@@ -251,7 +251,19 @@ impl Mark {
                 count += n;
                 continue;
             }
-            if y >= start + 6 && count > self.art.len() {
+            if y >= start + 6 && (!self.live || count > self.art.len()) {
+                self.live = true;
+                // Include sparse tips of the knot, which have fewer than ten cells.
+                let start = start - usize::from(start > 0 && g[start - 1].iter().any(dot));
+                let y = y + usize::from(n > 0);
+                if self.size == (w, h)
+                    && self.bounds.1 == start
+                    && self.bounds.3 == y
+                    && self.art.iter().all(|&(x, r, ch, _)| g[start + r][x].c == ch)
+                    && count <= self.art.len()
+                {
+                    return;
+                }
                 self.art.clear();
                 let mut left = w;
                 let mut right = 0;
@@ -288,22 +300,17 @@ impl Mark {
         let (a, b, x, y) = self.bounds;
         let offset = |lo: usize, hi: usize, old: usize, len: usize| {
             let free = len.checked_sub(hi - lo)?;
-            Some(if lo.abs_diff(old - hi) <= 2 { free / 2 } else { lo.min(free) })
+            Some(if len != old && lo.abs_diff(old - hi) <= 2 { free / 2 } else { lo.min(free) })
         };
         let Some(left) = offset(a, x, self.size.0, g[0].len()) else {
             return;
         };
-        let Some(mut top) = offset(b, y, self.size.1, g.len()) else {
+        let Some(top) = offset(b, y, self.size.1, g.len()) else {
             return;
         };
         let floor = floor.min(g.len());
         let width = x - a;
-        // Move below the welcome text when a shorter terminal has space.
-        let last_top = floor.saturating_sub(y - b);
         let text_end = |r: usize| self.text_ends.get(r).copied().unwrap_or(0);
-        while top < last_top && text_end(top) > left {
-            top += 1;
-        }
         let pine = [0x185144, 0x21614e, 0x49746b];
         let bulbs = std::array::from_fn::<_, 4, _>(|i| {
             let phase = (t * 4.).floor() * 0.45 + i as f64 * 1.57;
@@ -318,7 +325,8 @@ impl Mark {
                 continue;
             }
             let c = &mut g[top + r][col];
-            if blank(c) {
+            // Recolour Codex's own cells in place until it clears the startup logo.
+            if (self.live && c.c == ch) || (!self.live && blank(c)) {
                 if lights && tint >= 3 { put(c, '●', bulbs[tint as usize - 3]) } else { put(c, ch, pine[tint as usize % 3]) }
             }
         }

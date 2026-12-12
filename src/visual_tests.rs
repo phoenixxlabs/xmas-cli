@@ -75,6 +75,29 @@ fn codex_mark_only_on_blank_cells() {
 }
 
 #[test]
+fn codex_live_logo_and_background_share_the_same_position() {
+    let mut mark = Mark::default();
+    for (w, h) in [(211, 54), (130, 38)] {
+        let mut startup = grid(w, h);
+        let x = (w - 32) / 2 + 1;
+        let y = (h - 16) / 2 + 1;
+        for row in &mut startup[y..y + 16] {
+            write(&mut row[x..], &"⣿".repeat(32));
+        }
+        startup[y - 1][x + 10].c = '⠉';
+        startup[y + 16][x + 10].c = '⠤';
+        mark.capture(&startup);
+        mark.draw(&mut startup, true, 0., h - 4);
+        assert!(startup[y].iter().any(|c| c.c == '●'));
+        assert!(startup[y + 17..].iter().flatten().all(blank));
+        let mut cleared = grid(w, h);
+        mark.capture(&cleared);
+        mark.draw(&mut cleared, true, 0., h - 4);
+        assert!(startup == cleared);
+    }
+}
+
+#[test]
 fn codex_wreath_respects_lights_text_and_composer() {
     let mut base = grid(80, 24);
     for row in &mut base[8..16] {
