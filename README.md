@@ -38,7 +38,20 @@ to change either choice later.
 > `-b` and `-y` enable it for one session. Use `--safe` to keep the agent’s own
 > controls for one session, even if you saved YOLO as your default.
 
-![Claude Code with snow, lights and the sleigh](docs/images/claude.png)
+## Terminal previews
+
+Captured in Windows Terminal with the installed Codex and Claude Code CLIs.
+
+### Codex
+
+![Codex with a twinkling evergreen logo, Santa hat and falling snow](docs/images/codex.png)
+
+### Claude Code
+
+![Claude Code with Santa, a sleigh full of presents and three reindeer](docs/images/claude.png)
+
+Run `xmas --claude --sleigh` or `xmas --codex --sleigh` to see the flyby.
+Press **Ctrl+Alt+R** during a session to call it again.
 
 ## Make it yours
 
@@ -59,8 +72,6 @@ directly whenever you want the original display.
 
 Press **Ctrl+Alt+P** to cycle through the three looks. Toggle snow with **Ctrl+Alt+S**
 and lights with **Ctrl+Alt+L**. The [user guide](docs/GUIDE.md) covers configuration and shortcuts.
-
-![Codex with falling snow and a Christmas countdown](docs/images/codex.png)
 
 ## Licence
 
