@@ -101,8 +101,10 @@ Interactive sessions check for new versions about once a day. xmas reads the ver
 project’s Cargo manifest on GitHub and checks the selected agent against its npm package.
 Set `"updateCheck": false` or `XMAS_NO_UPDATE_CHECK=1` to disable background checks. CI skips them too.
 
-`xmas --xmas-update` asks Cargo to install the latest Rust source from GitHub. It requires
-the Rust port on the default branch. To install the current checkout, run `cargo install --locked --path .`.
+For a portable installation, download and verify the [latest ZIP](https://github.com/phoenixxlabs/xmas-cli/releases/latest).
+`xmas --xmas-update` uses Cargo and requires Git access to the repository. Private repositories
+also restrict anonymous version checks, so check the releases page if no update appears.
+To install the current checkout, run `cargo install --locked --path .`.
 Agent updates require a separate yes. A decline lasts until the next version. For Codex,
 automatic installation is available only for recognised npm installations.
 

@@ -5,65 +5,115 @@
 <h1 align="center">xmas</h1>
 
 <p align="center">
-  Snow, lights and a Santa hat for Claude Code and Codex, written in Rust.
+  A winter terminal for Claude Code and Codex, written in Rust.
 </p>
 
 <p align="center">
-  <a href="#get-started">Get started</a> ·
+  <a href="https://github.com/phoenixxlabs/xmas-cli/releases/latest">Download for Windows x64</a> ·
+  <a href="#install-on-windows">Install</a> ·
   <a href="docs/GUIDE.md">User guide</a> ·
-  <a href="docs/ARCHITECTURE.md">Architecture</a> ·
   <a href="CHANGELOG.md">What’s new</a>
 </p>
 
-**xmas** runs [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex)
-in a pseudo-terminal and adds a winter scene to the live display. You can still run either agent
-directly. Your usual projects, sessions and sign-in stay with the agent.
+**xmas** adds falling snow, lights and a Christmas countdown to
+[Claude Code](https://claude.com/claude-code) and [Codex](https://github.com/openai/codex).
+It runs your installed agent in a pseudo-terminal and draws the scene around the live output.
+Your sign-in, projects and saved sessions stay with the agent. Run `claude` or `codex`
+directly whenever you want the original interface.
 
-![Claude Code with snow, lights and a sleigh](docs/images/claude.png)
+![Claude Code with snow, lights, Santa and a sleigh](docs/images/claude.png)
 
-## Get started
+> [!IMPORTANT]
+> **Plain `xmas` skips agent permission prompts by default.** For Codex, this also bypasses
+> the sandbox. Use `--safe` to keep the agent’s own controls. The installation steps below
+> show how to save that choice for future sessions.
 
-Install the agent you want to use. To build from source on Windows x64, use stable Rust
-with the MSVC toolchain, the Windows SDK, Visual Studio C++ Build Tools and CMake.
+## Install on Windows
+
+You need Windows x64, a terminal with true colour and at least one installed agent.
+The ZIP includes the winter theme and settings. The wrapper runs without a Rust or Node.js installation.
+
+1. Download the Windows x64 ZIP and its matching `.sha256` file from
+   [the latest release](https://github.com/phoenixxlabs/xmas-cli/releases/latest).
+   Sign in to GitHub with repository access if prompted.
+2. Open PowerShell in the download folder. Verify the checksum and extract the archive.
+3. Run the command for the agent you use.
+
+```powershell
+$zip = Get-ChildItem xmas-cli-v*-windows-x64.zip | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$expected = (Get-Content "$($zip.FullName).sha256" -Raw).Split(' ')[0]
+if ((Get-FileHash $zip.FullName -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
+Expand-Archive -LiteralPath $zip.FullName -DestinationPath "$HOME\Tools\xmas" -Force
+Set-Location "$HOME\Tools\xmas"
+
+.\xmas.exe --xmas-default safe
+.\xmas.exe --claude
+# Or run .\xmas.exe --codex
+```
+
+Add `$HOME\Tools\xmas` to your user `Path` to run `xmas` from any project.
+If you previously used the npm wrapper, run `Get-Command xmas -All` and check that
+`xmas.exe` appears first. You can keep your existing `~/.xmas/config.json`.
+
+## Everyday commands
+
+| Command | What it does |
+| --- | --- |
+| `xmas --xmas-default codex safe` | Make Codex the default and keep its approval prompts |
+| `xmas --claude --safe` | Open Claude Code for this session |
+| `xmas --resume` | Open the selected agent’s session picker |
+| `xmas --continue` | Continue the most recent session |
+| `xmas sessions --all` | List saved sessions across folders |
+| `xmas --calm` | Reduce snowfall and turn off scheduled visitors |
+| `xmas --max --sleigh --santa` | Show the countdown and call both visitors |
+| `xmas --xmas-config` | Print the configuration path |
+| `xmas --xmas-doctor` | Check both agents, terminal support and winter settings |
+
+Unrecognised flags go to the agent. Use `--` to pass an option that xmas would otherwise
+consume. Print mode, pipes and utility commands run directly, so scripts receive the agent’s output.
+
+## The winter scene
+
+Snow settles along Claude’s horizontal rules, and the lights chase while a turn is running.
+The sleigh crosses the highest open rows. Santa visits for a treat and leaves a present.
+Codex keeps a dim copy of its startup logo behind the session.
+
+![Codex with a winter greeting and falling snow](docs/images/codex.png)
+
+| Shortcut | Action |
+| --- | --- |
+| **Ctrl+Alt+S** | Toggle snow |
+| **Ctrl+Alt+L** | Toggle lights |
+| **Ctrl+Alt+P** | Cycle through calm, festive and max |
+| **Ctrl+Alt+R** | Call the sleigh |
+| **Ctrl+Alt+V** | Invite Santa |
+
+Edit `~/.xmas/config.json` while xmas is running to adjust the display. See the
+[user guide](docs/GUIDE.md) for hotkeys, agent paths, configuration examples and updates.
+
+## Build from source
+
+Use stable Rust with the MSVC toolchain, Visual Studio C++ Build Tools, the Windows SDK and CMake.
 
 ```powershell
 git clone https://github.com/phoenixxlabs/xmas-cli.git
 cd xmas-cli
-cargo install --path . --locked
-xmas --xmas-doctor
-```
-
-The executable includes the theme and default settings. Native agent installations need no Node.js
-runtime. If you previously linked the npm wrapper, check which command PowerShell finds with
-`Get-Command xmas -All`. The Cargo installation normally lives in `$HOME\.cargo\bin\xmas.exe`.
-
-> **Permission prompts**
->
-> Plain `xmas` skips agent permission prompts by default. With Codex this also bypasses the sandbox.
-> Use `xmas --safe` for one run or `xmas --xmas-default safe` to keep the agent’s prompts by default.
-
-```powershell
-xmas --safe                   # Claude Code
-xmas --safe --codex           # Codex
-xmas --safe --resume          # Open the session picker
-xmas sessions                 # List sessions in this folder
-xmas --safe --santa --sleigh  # Call both visitors
-```
-
-Switch between `--calm`, `--festive` and `--max` with **Ctrl+Alt+P**.
-The [user guide](docs/GUIDE.md) covers hotkeys, configuration, updates and session management.
-
-![Codex with the greeting and snow](docs/images/codex.png)
-
-## Development
-
-```powershell
-cargo build --release --locked
 cargo test --locked
+cargo install --locked --path .
+xmas --xmas-version
 ```
 
-See [Contributing](CONTRIBUTING.md) for the terminal tests and screenshot tools.
-Report sensitive issues using the [security policy](SECURITY.md).
+## Releases and development
+
+Each new version reaching `main` produces a [GitHub release](https://github.com/phoenixxlabs/xmas-cli/releases)
+after Windows CI verifies the packaged executable. Download the latest ZIP to update a portable
+installation. For a Cargo installation, `xmas --xmas-update` builds from GitHub and requires
+Git access to the repository.
+
+- [Architecture](docs/ARCHITECTURE.md) covers the PTY, renderer and animation loop.
+- [Contributing](CONTRIBUTING.md) explains how to run the tests and capture screenshots.
+- [Release process](docs/RELEASE.md) describes versioning, packaging and publication.
+- [Security policy](SECURITY.md) covers trust, permissions and private reports.
 
 ## Licence
 
