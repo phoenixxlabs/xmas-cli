@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2
+
+- Keep the Santa hat and coloured Codex wreath visible behind terminal output.
+  Text keeps its foreground and formatting. Clearing it reveals the full artwork again.
+
 ## 0.4.1
 
 - Install the latest stable xmas in place with `xmas --xmas-update` on Windows, Linux and macOS.

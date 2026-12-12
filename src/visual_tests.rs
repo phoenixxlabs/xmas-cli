@@ -127,11 +127,54 @@ fn codex_wreath_respects_lights_text_and_composer() {
     mark.capture(&unlit);
     mark.draw_hat(&mut unlit, 24);
     mark.draw(&mut unlit, false, 1., 24);
-    assert!(unlit[7].iter().all(blank));
-    assert_eq!(text(&unlit[5]).trim(), "Chat");
-    assert!(blank(&unlit[10][27]));
-    assert_eq!(text(&unlit[8]), text(&base[8]));
+    assert_eq!(unlit[7][40].c, '█');
+    assert_eq!(text(&unlit[5][42..46]), "Chat");
+    assert_eq!(unlit[5][41].fg, rgb(0xbd404d));
+    assert_eq!(unlit[5][42].bg, rgb(mix(0x080b10, 0xbd404d, 0.32)));
+    assert_eq!(text(&unlit[10][24..31]), "one two");
+    assert_ne!(unlit[10][27].bg, Cell::default().bg);
+    assert_eq!(unlit[10][31].c, '⣿');
+    assert_eq!(unlit[8][40].c, '█');
     assert!(unlit.iter().flatten().all(|c| c.c != '●'));
+}
+
+#[test]
+fn partial_output_preserves_hat_and_wreath_until_text_clears() {
+    let mut startup = grid(80, 24);
+    for row in &mut startup[8..16] {
+        write(&mut row[24..], &"⣿".repeat(32));
+    }
+    let mut mark = Mark::default();
+    let mut render = |mut g: Grid| {
+        mark.capture(&g);
+        mark.draw_hat(&mut g, 22);
+        mark.draw(&mut g, true, 0., 22);
+        g
+    };
+    let expected = render(startup.clone());
+    for row in &mut startup[4..16] {
+        write(&mut row[40..], "Result");
+        row[40].fg = rgb(0xaaddff);
+        row[40].flags = Flags::BOLD;
+        row[41].bg = rgb(0x334455);
+    }
+    for mut frame in [startup.clone(), grid(80, 24)] {
+        for y in 4..16 {
+            frame[y][40..46].clone_from_slice(&startup[y][40..46]);
+        }
+        let actual = render(frame);
+        for y in 4..16 {
+            assert_eq!(actual[y][..40], expected[y][..40]);
+            assert_eq!(actual[y][46..], expected[y][46..]);
+            assert_eq!(text(&actual[y][40..46]), "Result");
+            assert_eq!(actual[y][40].fg, rgb(0xaaddff));
+            assert_eq!(actual[y][40].flags, Flags::BOLD);
+            assert_eq!(actual[y][41], startup[y][41]);
+        }
+        assert_ne!(actual[6][40].bg, Cell::default().bg);
+        assert_ne!(actual[12][40].bg, Cell::default().bg);
+    }
+    assert_eq!(render(grid(80, 24)), expected);
 }
 
 #[test]
