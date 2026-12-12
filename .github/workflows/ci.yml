@@ -13,6 +13,8 @@ jobs:
   check:
     runs-on: windows-latest
     timeout-minutes: 25
+    outputs:
+      version: ${{ steps.package.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,7 +27,39 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo build --locked --release
-      - name: Check native command
+      - run: cargo run --locked --example package-release
+      - name: Verify the packaged executable
+        id: package
+        shell: pwsh
         run: |
-          ./target/release/xmas.exe --xmas-version
-          ./target/release/xmas.exe --xmas-help
+          $metadata = cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
+          $version = ($metadata.packages | Where-Object name -eq 'xmas-cli').version
+          if ($LASTEXITCODE -or $version -cnotmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw 'Invalid version' }
+          $zip = "target/packages/xmas-cli-v$version-windows-x64.zip"
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+          if ((Get-Content "$zip.sha256" -Raw).Trim() -ne "$hash  $(Split-Path $zip -Leaf)") { throw 'Checksum mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP/xmas"
+          $exe = "$env:RUNNER_TEMP/xmas/xmas.exe"
+          if ((Get-FileHash $exe).Hash -ne (Get-FileHash target/release/xmas.exe).Hash) { throw 'Binary mismatch' }
+          $output = & $exe --xmas-version
+          if ($LASTEXITCODE -or @($output)[0] -cne "xmas $version") { throw 'Unexpected executable version' }
+          & $exe --xmas-help
+          if ($LASTEXITCODE) { throw 'Help command failed' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Retain the verified Windows build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xmas-windows-x64
+          path: target/packages/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'phoenixxlabs/xmas-cli'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
