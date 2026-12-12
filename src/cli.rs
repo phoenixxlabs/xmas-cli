@@ -37,6 +37,7 @@ impl Options {
                 }
                 "--claude" | "--codex" => p.agent = Some(s[2..].into()),
                 "--calm" | "--festive" | "--max" => p.preset = Some(s[2..].into()),
+                "--update" => p.action = "check-update".into(),
                 "--safe" => p.yolo = Some(false),
                 "--yolo" | "-b" | "-y" => p.yolo = Some(true),
                 "--setup" | "--xmas-setup" => p.action = "setup".into(),
@@ -213,6 +214,8 @@ mod tests {
             assert!(parse(s).interactive("codex"))
         }
         assert!(!parse("exec hi").interactive("codex"));
+        assert_eq!(parse("--update").action, "check-update");
+        assert_eq!(parse("-- --update").rest, ["--update"]);
         assert_eq!(parse("-- --safe --max").rest, ["--safe", "--max"]);
     }
 

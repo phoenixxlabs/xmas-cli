@@ -6,6 +6,7 @@ mod effects;
 mod host;
 mod input;
 mod links;
+mod release;
 mod screen;
 mod sessions;
 mod setup;
@@ -98,6 +99,7 @@ fn run() -> Result<i32> {
             style::help();
             return Ok(0);
         }
+        "check-update" => return update::check(),
         "config" => {
             println!("{}", config::path().display());
             return Ok(0);

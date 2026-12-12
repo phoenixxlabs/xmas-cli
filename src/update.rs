@@ -3,6 +3,7 @@
 use crate::{
     VERSION, cli,
     config::{self, Config},
+    release::{CDN, REPO, Release},
     tty,
 };
 use regex::Regex;
@@ -63,34 +64,47 @@ fn get(url: &str) -> Option<String> {
         .ok()
 }
 
-const REPO: &str = "phoenixxlabs/xmas-cli";
 const SETUP: &str = "https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-setup.exe";
 
-fn stable_tag(tag: &str) -> Option<&str> {
-    let number = tag.trim().strip_prefix('v')?;
-    (version(number)? == number).then_some(number)
+fn latest_release() -> Option<(String, &'static str)> {
+    for (url, source) in
+        [(CDN, "PhoenixxLabs CDN"), ("https://api.github.com/repos/phoenixxlabs/xmas-cli/releases/latest", "GitHub Releases")]
+    {
+        if let Some(body) = get(url)
+            && let Ok(release) = serde_json::from_str::<Release>(&body)
+            && let Some(number) = release.version()
+        {
+            return Some((number.to_owned(), source));
+        }
+    }
+    None
 }
 
-fn latest_release() -> Option<String> {
-    // The public endpoint needs no credentials. For a private installation
-    // the GitHub CLI can read the release using its own signed-in session.
-    if let Some(body) = get(&format!("https://api.github.com/repos/{REPO}/releases/latest"))
-        && let Ok(data) = serde_json::from_str::<Value>(&body)
-        && let Some(tag) = data["tag_name"].as_str()
-        && let Some(number) = stable_tag(tag)
-    {
-        return Some(number.to_owned());
+fn cache_release(latest: &str) {
+    save("update.json", &json!({"checkedAt":chrono::Utc::now().timestamp_millis(), "source":"releases","latest":latest}));
+}
+
+// Always check now, even if a background check ran earlier today.
+pub fn check() -> anyhow::Result<i32> {
+    println!("Installed    xmas {VERSION}");
+    let (latest, source) = latest_release().ok_or_else(|| {
+        anyhow::anyhow!("could not verify the latest release. Try again later or visit https://github.com/{REPO}/releases/latest")
+    })?;
+    cache_release(&latest);
+    println!("Latest       xmas {latest} ({source})");
+    if newer(&latest, VERSION) {
+        let url = if source == "PhoenixxLabs CDN" {
+            format!("https://cdn.phoenixxlabs.com/xmas-cli/{latest}/xmas-setup.exe")
+        } else {
+            format!("https://github.com/{REPO}/releases/download/v{latest}/xmas-setup.exe")
+        };
+        println!("Update available. Download Setup or run xmas --xmas-update.\n{url}");
+    } else if newer(VERSION, &latest) {
+        println!("This build is newer than the latest stable release.");
+    } else {
+        println!("xmas is up to date.");
     }
-    let output = Command::new("gh")
-        .args(["release", "view", "--repo", REPO, "--json", "tagName", "--jq", ".tagName"])
-        .env("GH_PROMPT_DISABLED", "1")
-        .env("GH_NO_UPDATE_NOTIFIER", "1")
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    stable_tag(std::str::from_utf8(&output.stdout).ok()?).map(String::from)
+    Ok(0)
 }
 
 pub fn known(refresh: bool) -> Option<String> {
@@ -99,7 +113,7 @@ pub fn known(refresh: bool) -> Option<String> {
         v = json!({});
     }
     if refresh && stale(&v) {
-        if let Some(latest) = latest_release() {
+        if let Some((latest, _)) = latest_release() {
             v["latest"] = json!(latest)
         }
         v["source"] = json!("releases");
@@ -211,9 +225,6 @@ pub fn install(c: &Config) -> anyhow::Result<i32> {
 
 #[test]
 fn versions() {
-    assert_eq!(stable_tag("v0.3.1\r\n"), Some("0.3.1"));
-    assert!(stable_tag("v0.3.1-beta.1").is_none());
-    assert!(stable_tag("unpublished").is_none());
     assert!(newer("v1.10.1", "1.9.9"));
     assert!(!newer("foo", "1.0.0"));
     assert_eq!(version("codex-cli 0.90.1"), Some("0.90.1"))

@@ -17,6 +17,7 @@
   --xmas-no-settings         Skip Claude settings injection
   --xmas-log[=path]          Enable diagnostic logging
   --xmas-doctor              Check PTY, binaries, settings and config
+  --update                   Check the latest xmas version without installing
   --xmas-update              Open the latest Windows installer
   --xmas-config              Print config path
   --xmas-version             Print version
