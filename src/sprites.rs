@@ -53,30 +53,70 @@ fn paint(g: &mut [Vec<Cell>], x: i32, y: usize, art: &[&str], flip: bool) {
     }
 }
 
-fn team(g: &mut [Vec<Cell>], x: i32, y: usize, n: usize, t: f64) {
-    paint(g, x + 5, y, &["..RRRW..", ".RRRRRR.", ".WWWWWW.", ".SSSSSS.", ".SKSSKS.", ".WWWWWW.", ".WWWWWW.", "RRRWWRRR"], false);
-    paint(g, x + 14, y + 1, &["....", ".YY.", "TTTT", "TTTT", "TTTT", "TTTT"], false);
-    paint(
-        g,
-        x,
-        y + 4,
-        &[
-            ".RRRRRRRRRRRRRRRR.",
-            "RRRRRRRRRRRRRRRRRR",
-            "rrrrrrrrrrrrrrrrrr",
-            "..YYYYYYYYYYYYYY..",
-            "...Y......Y.....YY",
-            "YYYYYYYYYYYYYYYYYY",
-        ],
-        false,
-    );
-    for k in 0..n {
-        let legs = if (t * 5.5) as usize % 2 == 1 { "..b.b..b..b..." } else { ".b..b...b.b..." };
-        let nose = if k + 1 == n { "BBBBBBBBBBBBBN" } else { "BBBBBBBBBBBBBb" };
-        let at = x + 18 + k as i32 * 16;
-        paint(g, at, y + 5, &["..", "YY"], false);
-        paint(g, at + 2, y + 4, &["..........b..b", "...........bb.", ".BBBBBBB..BBB.", nose, ".BBBBBBBB.BBB.", legs], false);
+const SLEIGH: [&str; 14] = [
+    "............RRRR..........",
+    "..........WRRRRRR.........",
+    "...........RRRRRRR........",
+    "....Y.Y....WWWWWWW........",
+    "...EEYEE...WSSSKSS........",
+    ".Y.EEYEE.Y.WSSSSSR........",
+    "RRREEYEEUYUWWWWWWW...YYY..",
+    "rYREEYEEUYURRWWWWRR..YRRY.",
+    ".rYRRRRRRRRRRWWRRRRRRYRYYY",
+    "..rYYYYYYYYYYYYYYYYYYR....",
+    "...rRRRRRRYRYRRRRRRRr...YY",
+    "....rrrrrrrrrrrrrrrr.....Y",
+    "......Y..........Y......Y.",
+    "..YYYYYYYYYYYYYYYYYYYYYY..",
+];
+const DEER: [&str; 14] = [
+    "..........b..b.b...",
+    "..........bb.bbb...",
+    "...........bbb.....",
+    ".........TT.BBB....",
+    "...........BBKB....",
+    "...........BBTTTBN.",
+    "..T........RRYT....",
+    "...BBBBBBBBYB......",
+    "YYYBTBBTBBBY.......",
+    "...bBBBBBbT........",
+    "..bb.b..B.BB.......",
+    ".bb.b....B..BB.....",
+    "b..b......BB..b....",
+    "..b.........b......",
+];
+
+#[test]
+fn full_team_fits_the_sprite_bounds() {
+    let width = SLEIGH[0].len() + 3 * DEER[0].len();
+    for art in [&SLEIGH, &DEER] {
+        assert!(art.iter().all(|row| row.len() == art[0].len()));
     }
+    for t in [0., 0.2] {
+        let mut frame = vec![vec![Cell::default(); width]; 7];
+        team(&mut frame, 0, 0, 3, t);
+        assert_eq!(frame[6][2].fg, rgb(pixel(b'Y')));
+        assert_eq!(frame[2][width - 2].fg, rgb(pixel(b'N')));
+    }
+}
+
+fn team(g: &mut [Vec<Cell>], x: i32, y: usize, n: usize, t: f64) {
+    paint(g, x, y, &SLEIGH, false);
+    for k in 0..n {
+        let mut deer = DEER;
+        if k + 1 != n {
+            deer[5] = "...........BBTTTBb.";
+            deer[8] = "YYYBTBBTBBBYYYYYYYY";
+        }
+        if ((t * 5.5) as usize + k) % 2 == 1 {
+            deer[10..].copy_from_slice(&["....bb..BB.........", "...b.b...BB........", "..b...b..b.B.......", ".b.....bb...b......"]);
+        }
+        paint(g, x + (SLEIGH[0].len() + k * DEER[0].len()) as i32, y, &deer, false);
+    }
+    trail(g, x, y, t);
+}
+
+fn trail(g: &mut [Vec<Cell>], x: i32, y: usize, t: f64) {
     for d in 1..=16 {
         for (r, row) in g[y..y + 7].iter_mut().enumerate() {
             let h = (((x - d) as f64 * 12.9898 + (y + r) as f64 * 78.233 + (t * 9.).floor() * 3.7).sin() * 43758.5453).rem_euclid(1.);
@@ -224,16 +264,24 @@ impl Sprites {
     pub fn draw(&mut self, g: &mut Grid, floor: usize, c: &Config, t: f64, dt: f64) {
         let g = &mut g[..floor];
         let w = g[0].len();
-        let n = (w.saturating_sub(18) / 19).clamp(1, 3);
-        let width = 18 + 16 * n;
+        let n = (w.saturating_sub(34) / 19).clamp(1, 3);
+        let width = SLEIGH[0].len() + DEER[0].len() * n;
         if !c.flyby.enabled {
             self.fly = None;
             self.gifts.clear()
         } else if t >= self.flight || self.fly.is_some() {
             let free =
                 |y: usize| y + 7 <= floor && g[y..y + 7].iter().flatten().filter(|c| !blank(c)).take(w * 7 / 25 + 1).count() <= w * 7 / 25;
-            let y = self.fly.map(|f| f.1).filter(|&y| free(y)).or_else(|| (1..floor).find(|&y| free(y)));
-            if let Some(y) = y.filter(|_| w >= width + 8) {
+            let y = self
+                .fly
+                .map(|f| f.1)
+                .filter(|&y| free(y))
+                .or_else(|| {
+                    // Prefer clear sky with a row of breathing room above and below.
+                    g.windows(9).position(|rows| rows.iter().flatten().all(blank)).map(|i| i + 1)
+                })
+                .or_else(|| (1..floor).find(|&y| free(y)));
+            if let Some(y) = y.filter(|_| w >= 42) {
                 let x = self.fly.map_or_else(
                     || {
                         self.drop = t + 1.;

@@ -8,6 +8,9 @@ Existing saved settings are preserved. For one session, `-b` and `-y` both enabl
 YOLO, skipping permission prompts and bypassing the Codex sandbox. Use `--safe`
 to keep the agent’s controls for one session.
 
+Call the new sleigh with `--sleigh` or **Ctrl+Alt+R**. Santa carries wrapped
+presents on gold runners, pulled by up to three reindeer.
+
 The Codex background logo now looks like an evergreen wreath with frosted edges,
 twinkling lights and a Santa hat. The hat stays out of the way of chat text.
 Use `--no-lights` for a still wreath or set `"codex": { "logo": false }` to hide it.
