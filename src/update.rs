@@ -64,8 +64,6 @@ fn get(url: &str) -> Option<String> {
         .ok()
 }
 
-const SETUP: &str = "https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-setup.exe";
-
 fn latest_release() -> Option<(String, &'static str)> {
     for (url, source) in
         [(CDN, "PhoenixxLabs CDN"), ("https://api.github.com/repos/phoenixxlabs/xmas-cli/releases/latest", "GitHub Releases")]
@@ -93,12 +91,13 @@ pub fn check() -> anyhow::Result<i32> {
     cache_release(&latest);
     println!("Latest       xmas {latest} ({source})");
     if newer(&latest, VERSION) {
+        let asset = crate::platform::target().1;
         let url = if source == "PhoenixxLabs CDN" {
-            format!("https://cdn.phoenixxlabs.com/xmas-cli/{latest}/xmas-setup.exe")
+            format!("https://cdn.phoenixxlabs.com/xmas-cli/{latest}/{asset}")
         } else {
-            format!("https://github.com/{REPO}/releases/download/v{latest}/xmas-setup.exe")
+            format!("https://github.com/{REPO}/releases/download/v{latest}/{asset}")
         };
-        println!("Update available. Download Setup or run xmas --xmas-update.\n{url}");
+        println!("Update available. Download it below or run xmas --xmas-update.\n{url}");
     } else if newer(VERSION, &latest) {
         println!("This build is newer than the latest stable release.");
     } else {
@@ -210,9 +209,13 @@ pub fn background(agent: &str, bin: &Path) -> Option<String> {
 }
 
 pub fn install(c: &Config) -> anyhow::Result<i32> {
-    println!("Download xmas Setup for Windows x64\n{SETUP}");
-    if cfg!(windows) && tty() {
-        open::that_detached(SETUP)?;
+    let asset = crate::platform::target().1;
+    anyhow::ensure!(!asset.is_empty(), "no prebuilt download for this platform");
+    let url = format!("https://github.com/{REPO}/releases/latest/download/{asset}");
+    println!("Download {asset}\n{url}");
+    if tty() && (cfg!(windows) || cfg!(target_os = "macos") || env::var_os("DISPLAY").is_some() || env::var_os("WAYLAND_DISPLAY").is_some())
+    {
+        open::that_detached(&url)?;
     }
     for a in ["claude", "codex"] {
         if let Some(bin) = cli::binary(a, c) {

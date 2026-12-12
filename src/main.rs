@@ -6,6 +6,7 @@ mod effects;
 mod host;
 mod input;
 mod links;
+mod platform;
 mod release;
 mod screen;
 mod sessions;

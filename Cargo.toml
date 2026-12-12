@@ -1,6 +1,6 @@
 [package]
 name = "xmas-cli"
-version = "0.3.4"
+version = "0.4.0"
 license-file = "LICENSE"
 repository = "https://github.com/phoenixxlabs/xmas-cli"
 authors = ["Phoenixx <phoenixx@phoenixxlabs.com>"]

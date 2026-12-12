@@ -1,5 +1,7 @@
 //! Package the tested Windows binary and its supporting files without rebuilding it.
 
+#[path = "../src/platform.rs"]
+mod platform;
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -15,14 +17,15 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn add(zip: &mut ZipWriter<File>, name: &str, source: &Path) -> Result<()> {
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-    zip.start_file(name, options)?;
+    let mode = if name == "xmas" { 0o755 } else { 0o644 };
+    zip.start_file(name, options.unix_permissions(mode))?;
     io::copy(&mut File::open(source).with_context(|| format!("opening {}", source.display()))?, zip)?;
     Ok(())
 }
 
 fn notices(zip: &mut ZipWriter<File>) -> Result<()> {
     let output = Command::new("cargo")
-        .args(["metadata", "--format-version", "1", "--locked", "--offline", "--filter-platform", "x86_64-pc-windows-msvc"])
+        .args(["metadata", "--format-version", "1", "--locked", "--offline", "--filter-platform", platform::target().0])
         .output()?;
     ensure!(output.status.success(), "cargo metadata failed: {}", String::from_utf8_lossy(&output.stderr));
     let metadata: Value = serde_json::from_slice(&output.stdout)?;
@@ -58,9 +61,11 @@ fn notices(zip: &mut ZipWriter<File>) -> Result<()> {
 }
 
 fn main() -> Result<()> {
-    ensure!(cfg!(all(windows, target_arch = "x86_64")), "Run packaging on Windows x64");
-    let exe = Path::new("target/release/xmas.exe");
-    let version = Command::new(exe).arg("--xmas-version").env("XMAS_NO_UPDATE_CHECK", "1").output()?;
+    let (_, asset) = platform::target();
+    ensure!(!asset.is_empty(), "unsupported release platform");
+    let binary = if cfg!(windows) { "xmas.exe" } else { "xmas" };
+    let exe = Path::new("target/release").join(binary);
+    let version = Command::new(&exe).arg("--xmas-version").env("XMAS_NO_UPDATE_CHECK", "1").output()?;
     ensure!(
         version.status.success() && String::from_utf8_lossy(&version.stdout).lines().next() == Some(&format!("xmas {VERSION}")),
         "Build the matching release binary first"
@@ -68,10 +73,10 @@ fn main() -> Result<()> {
 
     let dir = Path::new("target/packages");
     fs::create_dir_all(dir)?;
-    let name = format!("xmas-cli-v{VERSION}-windows-x64.zip");
+    let name = if cfg!(windows) { format!("xmas-cli-v{VERSION}-windows-x64.zip") } else { asset.to_owned() };
     let path = dir.join(&name);
     let mut zip = ZipWriter::new(File::create(&path)?);
-    add(&mut zip, "xmas.exe", exe)?;
+    add(&mut zip, binary, &exe)?;
     for file in [
         "README.md",
         "LICENSE",
