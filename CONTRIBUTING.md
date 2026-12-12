@@ -1,7 +1,7 @@
 # Contributing to xmas
 
 Use the current stable Rust toolchain. On Windows, install the MSVC C++ Build Tools,
-Windows SDK and CMake. Windows x64 is the primary development target.
+Windows SDK and CMake. Linux and macOS builds need CMake and a native C compiler.
 
 ## Before opening a pull request
 

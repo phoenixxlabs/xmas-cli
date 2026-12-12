@@ -16,7 +16,15 @@
   <a href="CHANGELOG.md">What’s new</a>
 </p>
 
-## Install on Windows
+## Install
+
+| Platform | Download |
+| --- | --- |
+| Windows x64 | [Setup](https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-setup.exe) or [portable ZIP](https://github.com/phoenixxlabs/xmas-cli/releases/latest) |
+| macOS | [Apple silicon](https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-macos-arm64.zip) · [Intel](https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-macos-x64.zip) |
+| Linux | [x64](https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-linux-x64.zip) · [ARM64](https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-linux-arm64.zip) |
+
+### Install on Windows
 
 Run [**xmas-setup.exe**](https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-setup.exe)
 and choose **Yes**. Open a new terminal and run
@@ -27,6 +35,24 @@ xmas
 
 Setup installs for your account and adds `xmas` to your PATH. No administrator rights,
 Rust toolchain or Node.js runtime are needed for the wrapper.
+
+### Install on macOS or Linux
+
+Extract the ZIP for your machine, open a terminal in the extracted folder and run
+`./xmas`. To use it from any directory, install it for your account.
+
+```sh
+mkdir -p "$HOME/.local/bin"
+install -m 755 xmas "$HOME/.local/bin/xmas"
+export PATH="$HOME/.local/bin:$PATH"
+xmas
+```
+
+If needed, add that `export` line to `~/.zshrc` or `~/.bashrc` for future shells.
+Linux builds target glibc 2.35 or newer. macOS downloads are not Apple-notarized.
+See the [user guide](docs/GUIDE.md#installation) for checksums and source builds.
+
+### First launch
 
 On first launch, xmas detects Claude Code and Codex. If both are installed, choose
 your default. If only one is installed, xmas selects it automatically. Press Enter
@@ -68,7 +94,7 @@ directly whenever you want the original display.
 | `xmas --calm` | Use lighter snow and fewer animations |
 | `xmas --sleigh --santa` | Call the sleigh and Santa |
 | `xmas --update` | Check the installed version against the latest stable release |
-| `xmas --xmas-update` | Open the latest installer |
+| `xmas --xmas-update` | Get the latest download for your platform |
 | `xmas --xmas-help` | Show all wrapper options |
 
 Press **Ctrl+Alt+P** to cycle through the three looks. Toggle snow with **Ctrl+Alt+S**
