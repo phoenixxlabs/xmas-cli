@@ -1,0 +1,14 @@
+name: Feature request
+description: Suggest a change to xmas
+body:
+  - type: textarea
+    id: use
+    attributes:
+      label: What would you like to do?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How should it work?
+      description: Include example commands or a description of the terminal display.

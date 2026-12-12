@@ -1,17 +1,41 @@
-# Contributing
+# Contributing to xmas
 
+Use the current stable Rust toolchain. On Windows, install the MSVC C++ Build Tools,
+Windows SDK and CMake. Windows x64 is the primary development target.
+
+## Before opening a pull request
+
+```powershell
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --release --locked
 ```
-npm install
-npm run build
-npm test
+
+The suite includes a nested PTY test. The ignored `fixture` entry is the child process
+launched by that test. It needs neither an account nor a locally installed agent.
+
+For rendering changes, check the greeting, input area, animated sprites, Unicode and
+resizing. For launch changes, check direct execution, forwarded arguments and exit codes.
+Keep changes and commits focused. Start each commit subject with a verb and describe the
+observable change.
+
+## Optional checks with installed agents
+
+Build the debug executable before running the development tools. Run the live smoke test
+from a project you already trust. It opens Claude’s slash menu and exits without sending a prompt.
+
+```powershell
+cargo build --locked
+cargo run --locked --example real-smoke
+cargo run --locked --example shot -- --out shots/idle.png --args "--max --sleigh" --wait 6500
+cargo run --locked --example shot -- --args "--codex" --cols 130 --rows 38 --out shots/codex.png
 ```
 
-The end-to-end tests spawn xmas inside a ConPTY, so they run on Windows. Everything else is
-platform-neutral.
+The screenshot tool uses an isolated xmas and Claude home unless you pass `--theme-home`.
+Use `--font` for a custom TrueType font, `--bin` for a Claude fixture, `--cwd` for the working
+directory and `--dump` for text output. To capture a second frame, use `--type`, `--then`
+and `--out2`. A third frame uses `--then2` and `--out3`. Delays are in milliseconds.
 
-- Format with `npm run format` before committing; CI runs `format:check`.
-- Keep effects subtle. They must never cover text, and there is no emoji and no garland strip.
-- Changes to how something looks should come with a screenshot from `node scripts/shot.mjs`.
-- Scene detection (`src/scene.ts`) is advisory: if it fails, an effect should go quiet rather than break
-  the session.
-- A change to the agent's argv belongs in `src/agent.ts` with a case in `test/config.test.ts`.
+Keep account details, real prompts and session IDs out of public examples.
+See the [architecture notes](docs/ARCHITECTURE.md) and [security policy](SECURITY.md).

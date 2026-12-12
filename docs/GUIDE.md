@@ -1,0 +1,114 @@
+# Using xmas
+
+## Commands
+
+| Command                 | What it does                                           |
+| ----------------------- | ------------------------------------------------------ |
+| `xmas`                  | Claude Code, max look, permission prompts skipped      |
+| `xmas --codex`          | Codex instead (`--claude` switches back)               |
+| `xmas --resume [id]`    | Resume a session, with a picker when no id is given    |
+| `xmas --continue`       | Continue the most recent session (`--last` also works) |
+| `xmas sessions [--all]` | List sessions in this folder or use `--all` for every folder       |
+| `xmas --safe`           | Keep the agent's own permission prompts                |
+| `xmas --xmas-default`   | Show or set what plain `xmas` does (see below)         |
+| `xmas --sleigh`         | Send the sleigh across right away                      |
+| `xmas --santa`          | Have the little Santa visit right away                 |
+| `xmas --calm`           | A quieter look (`--festive` sits in between)           |
+
+"Skipping permission prompts" means `claude --dangerously-skip-permissions` and
+`codex --dangerously-bypass-approvals-and-sandbox`. Use `--safe`, or set
+`"yolo": false` in the config, if you want the prompts back.
+
+Use these commands to change the defaults.
+
+```
+xmas --xmas-default codex      # run Codex by default
+xmas --xmas-default claude     # run Claude Code by default
+xmas --xmas-default safe       # keep permission prompts
+xmas --xmas-default yolo       # skip them
+xmas --xmas-default codex safe # several at once
+xmas --xmas-default            # show the current defaults
+```
+
+This writes `agent` and `yolo` in the config file. The flags above (`--claude`, `--codex`, `--safe`,
+`--yolo`) still override it for a single run.
+
+Anything xmas doesn't recognise is passed to the agent, so `xmas --model opus "fix the tests"` works.
+Claude print mode (`-p`), pipes and the agent's own subcommands (`mcp`, `exec`, `update`, ...) run the agent
+directly with no wrapper. When a session ends, xmas prints its id and the commands to resume it.
+
+## What you get
+
+Snow falls in empty space only, never over text and never in the prompt box. Flakes that reach one of
+Claude's rules settle into small drifts and melt. Lights run along the same rules and chase while a
+turn is running. The mascot gets a red coat and a Santa hat, and the spinner verbs, tips and the
+finished-turn line are swapped for winter ones. The `--max` look adds a greeting and countdown across
+the top row.
+
+### Animated visitors
+
+- A sleigh and reindeer fly through the highest empty rows, dropping presents. This happens every few
+  minutes and sometimes when a turn finishes. It's off in the `--calm` look.
+- A small Santa walks along the bottom to one treat left out for him (cookies, milk, cocoa or the
+  reindeer's carrot), finishes it, says thanks and leaves a present. It's a different treat each time.
+  `xmas --santa` calls him straight away.
+- Codex wipes its startup logo after a couple of seconds. xmas keeps a dim copy behind everything, so
+  the snow and the sleigh pass in front of it. Set `"codex": { "logo": false }` to turn that off.
+
+The sleigh, visitor and snow use blank cells. Lights follow the agent’s own horizontal rules.
+
+### Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+Alt+S` | Toggle snow |
+| `Ctrl+Alt+L` | Toggle lights |
+| `Ctrl+Alt+P` | Cycle through calm, festive and max |
+| `Ctrl+Alt+R` | Call the sleigh |
+| `Ctrl+Alt+V` | Call Santa |
+
+## Config
+
+Edit `~/.xmas/config.json` to change the display while xmas is running. Unknown keys are ignored and recorded when logging is enabled.
+
+```json
+{
+  "preset": "max",
+  "agent": "claude",
+  "yolo": true,
+  "snow": { "enabled": true, "density": 0.011, "wind": 1 },
+  "lights": { "enabled": true, "spacing": 7 },
+  "claude": { "bin": null, "settings": {} },
+  "codex": { "bin": null, "logo": true }
+}
+```
+
+`claude.settings` is merged over the winter settings xmas hands to Claude, for example
+`{ "editorMode": "vim" }`. `XMAS_CLAUDE_BIN` and `XMAS_CODEX_BIN` override which binary is run.
+`xmas --xmas-config` prints the file path.
+
+## Diagnostics
+
+- `xmas --xmas-help` prints wrapper options. `xmas --claude --help` prints the agent’s help.
+- `xmas --xmas-doctor` checks the PTY, both executables, configuration and winter settings. It reports a missing agent even if you only use the other one.
+- `--xmas-log` writes diagnostics to the xmas home directory. Use `--xmas-log=path` or `XMAS_LOG` to choose another file.
+- `--xmas-plain` mirrors the child without the winter layer. `--xmas-no-settings` skips Claude settings injection.
+- `XMAS_HOME`, `CLAUDE_CONFIG_DIR` and `CODEX_HOME` select the respective configuration directories.
+
+## Updates
+
+Interactive sessions check for new versions about once a day. xmas reads the version from the
+project’s Cargo manifest on GitHub and checks the selected agent against its npm package.
+Set `"updateCheck": false` or `XMAS_NO_UPDATE_CHECK=1` to disable background checks. CI skips them too.
+
+`xmas --xmas-update` asks Cargo to install the latest Rust source from GitHub. It requires
+the Rust port on the default branch. To install the current checkout, run `cargo install --locked --path .`.
+Agent updates require a separate yes. A decline lasts until the next version. For Codex,
+automatic installation is available only for recognised npm installations.
+
+## Terminal support
+
+Use a UTF-8 terminal with true colour and a monospace font that covers block, braille and
+box-drawing characters. Windows x64 with ConPTY is the primary platform. Kitty graphics and
+keyboard extensions are outside the wrapper’s terminal protocol. Ctrl+click opens web links
+and existing paths. If the terminal reserves a hotkey, change its binding in `hotkeys`.

@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a problem with xmas
+body:
+  - type: markdown
+    attributes:
+      value: Remove private paths, prompts, session IDs and account details. Use the security policy for sensitive reports.
+  - type: input
+    id: environment
+    attributes:
+      label: xmas version, operating system, terminal and agent version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the flags and terminal dimensions. Use a harmless example.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual behaviour
+    validations:
+      required: true

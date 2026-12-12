@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Rewrote xmas and its terminal tools in Rust. Install this checkout with `cargo install --locked --path .`.
+- Embedded the winter settings and theme in the executable. The wrapper uses the existing configuration file and session directories.
+- Bounded the PTY queue, reused frame buffers and limited link scanning to two rows of scratch space.
+- Replaced the Node development tools with Cargo tests, a live Claude smoke test and a PNG screenshot example.
+
 - Codex no longer starts with a `-c` override (it made Codex run without its shared background server); the alt-screen override is only added under zellij.
 - The Codex logo backdrop follows the window when it is resized (re-centred if it started centred, hidden if it no longer fits) and ignores the reflowed copy Codex draws at the new size.
 - Table borders (`┌─┬─┐`, `├─┼─┤`, `└─┴─┘`) get lights like any other rule; the joints used to split them into runs too short to count.
