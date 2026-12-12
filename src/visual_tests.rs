@@ -88,7 +88,8 @@ fn codex_live_logo_and_background_share_the_same_position() {
         startup[y + 16][x + 10].c = '⠤';
         mark.capture(&startup);
         mark.draw(&mut startup, true, 0., h - 4);
-        assert!(startup[y].iter().any(|c| c.c == '●'));
+        assert_eq!(startup[y][x + 16].c, '█');
+        assert!(startup[y + 1].iter().any(|c| c.c == '●'));
         assert!(startup[y + 17..].iter().flatten().all(blank));
         let mut cleared = grid(w, h);
         mark.capture(&cleared);
@@ -109,7 +110,8 @@ fn codex_wreath_respects_lights_text_and_composer() {
     lit[9][25].c = 'a';
     mark.capture(&lit);
     mark.draw(&mut lit, true, 0., 14);
-    assert!(text(&lit[7]).contains('▐'));
+    assert!(text(&lit[9]).contains('▐'));
+    assert_eq!(lit[9][40].c, '█');
     assert_eq!(lit[9][25].c, 'a');
     assert!(lit[14..].iter().flatten().all(blank));
     let mut later = grid(80, 24);

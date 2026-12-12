@@ -311,6 +311,12 @@ impl Mark {
         let floor = floor.min(g.len());
         let width = x - a;
         let text_end = |r: usize| self.text_ends.get(r).copied().unwrap_or(0);
+        // Seat the cuff over the second row of the knot. Paint it first
+        // so both the live and cached logo respect the same silhouette.
+        if width >= 24 && top >= 5 && top + 1 < floor {
+            let start = (left + width / 2 - 9).min(g[0].len() - 24);
+            self.hat(&mut g[top - 4..top + 2], start, top - 4);
+        }
         let pine = [0x185144, 0x21614e, 0x49746b];
         let bulbs = std::array::from_fn::<_, 4, _>(|i| {
             let phase = (t * 4.).floor() * 0.45 + i as f64 * 1.57;
@@ -330,27 +336,35 @@ impl Mark {
                 if lights && tint >= 3 { put(c, '●', bulbs[tint as usize - 3]) } else { put(c, ch, pine[tint as usize % 3]) }
             }
         }
-        if width >= 24 && top >= 6 && top < floor {
-            let brim = (left + width / 2).min(g[0].len() - 18);
-            if (top - 5..top).all(|r| text_end(r) <= brim) {
-                Self::hat(&mut g[top - 5..top], brim)
-            }
-        }
     }
 
-    fn hat(rows: &mut [Vec<Cell>], start: usize) {
+    fn hat(&self, rows: &mut [Vec<Cell>], start: usize, first: usize) {
         // Use half blocks for a curved crown and a hanging pom-pom.
-        const HAT: [&str; 5] = ["       ▄████▄▄", "     ▄█████████▄", "   ▄████████▀ ▀█▄", "  ▄█████████▄  ▟█▙", " ▐███████████▌  ▀"];
+        const HAT: [&str; 6] = [
+            "          ▄█████▄▄",
+            "       ▄███████████▄",
+            "     ▄██████████▀ ▀██▄",
+            "   ▄████████████▄   ▐█",
+            "  ▄██████████████▄ ▟██▙",
+            " ▐████████████████▌ ▀▀",
+        ];
+        for (y, pattern) in HAT.iter().enumerate() {
+            let inset = pattern.len() - pattern.trim_start().len();
+            if self.text_ends.get(first + y).is_some_and(|&end| end > start + inset) {
+                return;
+            }
+        }
         for (y, (row, pattern)) in rows.iter_mut().zip(HAT).enumerate() {
             for (x, ch) in pattern.chars().enumerate() {
                 let cell = &mut row[start + x];
-                if ch == ' ' || !blank(cell) {
+                let crown = self.live && y >= 4 && ('⠁'..='⣿').contains(&cell.c);
+                if ch == ' ' || !(blank(cell) || crown) {
                     continue;
                 }
                 let color = match (y, x) {
-                    (4, _) | (3, 15..) => 0x839eab,
-                    (0, _) | (1, 0..=8) | (2, 0..=6) | (3, 0..=4) => 0xbd404d,
-                    (_, 10..=12) => 0x6c213a,
+                    (5, _) | (4, 19..) => 0x97afbb,
+                    (0, _) | (1, 0..=11) | (2, 0..=9) | (3, 0..=7) | (4, 0..=5) => 0xbd404d,
+                    (_, 13..=17) => 0x6c213a,
                     _ => 0x932b40,
                 };
                 put(cell, ch, color)
