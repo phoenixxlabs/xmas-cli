@@ -227,7 +227,7 @@ fn band(row: &mut [Cell], t: f64, s: &str) {
 #[derive(Default)]
 struct Mark {
     art: Vec<(usize, usize, char, u8)>,
-    text_ends: Vec<usize>,
+    text_spans: Vec<std::ops::Range<usize>>,
     live: bool,
     bounds: (usize, usize, usize, usize),
     size: (usize, usize),
@@ -236,10 +236,13 @@ struct Mark {
 impl Mark {
     fn capture(&mut self, g: &Grid) {
         // Measure before snow or sprites are drawn so they can't move the logo.
-        self.text_ends.clear();
+        self.text_spans.clear();
         let dot = |c: &Cell| ('⠁'..='⣿').contains(&c.c);
-        self.text_ends
-            .extend(g.iter().map(|row| row.windows(2).rposition(|pair| pair.iter().all(|c| !blank(c) && !dot(c))).map_or(0, |i| i + 4)));
+        let text = |c: &Cell| !blank(c) && !dot(c);
+        self.text_spans.extend(g.iter().map(|row| {
+            let Some(first) = row.iter().position(text) else { return 0..0 };
+            first..row.iter().rposition(text).unwrap() + 1
+        }));
         self.live = false;
         let w = g[0].len();
         let h = g.len();
@@ -254,15 +257,23 @@ impl Mark {
             if y >= start + 6 && (!self.live || count > self.art.len()) {
                 self.live = true;
                 // Include sparse tips of the knot, which have fewer than ten cells.
-                let start = start - usize::from(start > 0 && g[start - 1].iter().any(dot));
+                let tip = if start > 0 { g[start - 1].iter().filter(|c| dot(c)).count() } else { 0 };
+                let start = start - usize::from(tip > 0);
                 let y = y + usize::from(n > 0);
-                if self.size == (w, h)
-                    && self.bounds.1 == start
-                    && self.bounds.3 == y
-                    && self.art.iter().all(|&(x, r, ch, _)| g[start + r][x].c == ch)
-                    && count <= self.art.len()
-                {
-                    return;
+                // Text can erase part of the live knot. Retain its full silhouette
+                // if all remaining dots still match the cached positions.
+                if self.size == (w, h) && self.bounds.1 <= start && y <= self.bounds.3 {
+                    let matching = self
+                        .art
+                        .iter()
+                        .filter(|&&(x, r, ch, _)| {
+                            let row = self.bounds.1 + r;
+                            (start..y).contains(&row) && g[row][x].c == ch
+                        })
+                        .count();
+                    if matching == tip + count + n {
+                        return;
+                    }
                 }
                 self.art.clear();
                 let mut left = w;
@@ -291,6 +302,10 @@ impl Mark {
             count = 0;
             start = y + 1
         }
+        // A few visible rows may remain after output crosses the logo.
+        if !self.live && self.size == (w, h) {
+            self.live = self.art.iter().any(|&(x, r, ch, _)| g[self.bounds.1 + r][x].c == ch);
+        }
     }
 
     fn position(&self, g: &Grid) -> Option<(usize, usize)> {
@@ -305,6 +320,16 @@ impl Mark {
         Some((offset(a, x, self.size.0, g[0].len())?, offset(b, y, self.size.1, g.len())?))
     }
 
+    fn paint(&self, cell: &mut Cell, x: usize, y: usize, ch: char, color: u32, logo_pixel: bool) {
+        // One terminal cell can carry only one glyph. Keep output (including
+        // spaces between words) and show the artwork as a muted background.
+        if logo_pixel || (blank(cell) && !self.text_spans.get(y).is_some_and(|span| span.contains(&x))) {
+            put(cell, ch, color);
+        } else if cell.bg == Cell::default().bg && !cell.flags.intersects(Flags::INVERSE | Flags::HIDDEN) {
+            cell.bg = rgb(mix(0x080b10, color, 0.32));
+        }
+    }
+
     fn draw_hat(&self, g: &mut Grid, floor: usize) {
         let Some((left, top)) = self.position(g) else { return };
         let width = self.bounds.2 - self.bounds.0;
@@ -317,7 +342,6 @@ impl Mark {
 
     fn draw(&self, g: &mut Grid, lights: bool, t: f64, floor: usize) {
         let Some((left, top)) = self.position(g) else { return };
-        let text_end = |r: usize| self.text_ends.get(r).copied().unwrap_or(0);
         let pine = [0x185144, 0x21614e, 0x49746b];
         let bulbs = std::array::from_fn::<_, 4, _>(|i| {
             let phase = (t * 4.).floor() * 0.45 + i as f64 * 1.57;
@@ -328,14 +352,14 @@ impl Mark {
                 break;
             }
             let col = left + (x - self.bounds.0);
-            if col < text_end(top + r) {
+            let c = &mut g[top + r][col];
+            // The cuff and pom-pom already occupy these cells.
+            if r < 2 && "▄█▟▙▐▌▀".contains(c.c) {
                 continue;
             }
-            let c = &mut g[top + r][col];
-            // Recolour Codex's own cells in place until it clears the startup logo.
-            if (self.live && c.c == ch) || (!self.live && blank(c)) {
-                if lights && tint >= 3 { put(c, '●', bulbs[tint as usize - 3]) } else { put(c, ch, pine[tint as usize % 3]) }
-            }
+            let pixel = self.live && c.c == ch;
+            let (glyph, color) = if lights && tint >= 3 { ('●', bulbs[tint as usize - 3]) } else { (ch, pine[tint as usize % 3]) };
+            self.paint(c, col, top + r, glyph, color, pixel);
         }
     }
 
@@ -349,17 +373,11 @@ impl Mark {
             "  ▄██████████████▄ ▟██▙",
             " ▐████████████████▌ ▀▀",
         ];
-        for (y, pattern) in HAT.iter().enumerate() {
-            let inset = pattern.len() - pattern.trim_start().len();
-            if self.text_ends.get(first + y).is_some_and(|&end| end > start + inset) {
-                return;
-            }
-        }
         for (y, (row, pattern)) in rows.iter_mut().zip(HAT).enumerate() {
             for (x, ch) in pattern.chars().enumerate() {
                 let cell = &mut row[start + x];
                 let crown = self.live && y >= 4 && ('⠁'..='⣿').contains(&cell.c);
-                if ch == ' ' || !(blank(cell) || crown) {
+                if ch == ' ' {
                     continue;
                 }
                 let color = match (y, x) {
@@ -368,7 +386,7 @@ impl Mark {
                     (_, 13..=17) => 0x6c213a,
                     _ => 0x932b40,
                 };
-                put(cell, ch, color)
+                self.paint(cell, start + x, first + y, ch, color, crown)
             }
         }
     }
@@ -457,6 +475,7 @@ impl Effects {
         // priority over all three while keeping it behind terminal output.
         if self.codex && c.codex.logo {
             self.mark.draw_hat(g, scene.floor);
+            self.mark.draw(g, c.lights.enabled, t, scene.floor);
         }
         if c.lights.enabled {
             lights(g, scene, t, c.lights.spacing)
@@ -474,9 +493,6 @@ impl Effects {
             if top == 1 || g[0][x..].iter().all(|c| blank(c) || "·˙.*✶".contains(c.c)) {
                 label(&mut g[0], x, &format!(" {msg} "), true)
             }
-        }
-        if self.codex && c.codex.logo {
-            self.mark.draw(g, c.lights.enabled, t, scene.floor)
         }
     }
 }
