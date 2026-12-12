@@ -16,7 +16,9 @@ and run `.\xmas.exe --safe` in that folder. To verify Setup manually, compare
 
 | Command                 | What it does                                           |
 | ----------------------- | ------------------------------------------------------ |
-| `xmas`                  | Claude Code, max look, permission prompts skipped      |
+| `xmas`                  | Detect installed agents on first use, then use saved choices |
+| `xmas --setup`          | Choose the default agent and permission mode again |
+| `xmas -b` or `xmas -y` | Enable YOLO for one interactive session |
 | `xmas --codex`          | Codex instead (`--claude` switches back)               |
 | `xmas --resume [id]`    | Resume a session, with a picker when no id is given    |
 | `xmas --continue`       | Continue the most recent session (`--last` also works) |
@@ -30,6 +32,13 @@ and run `.\xmas.exe --safe` in that folder. To verify Setup manually, compare
 "Skipping permission prompts" means `claude --dangerously-skip-permissions` and
 `codex --dangerously-bypass-approvals-and-sandbox`. Use `--safe`, or set
 `"yolo": false` in the config, if you want the prompts back.
+
+On the first interactive `xmas` launch, choose **1** for Claude Code or **2** for
+Codex. With only one installed, that choice is automatic. Press Enter to keep
+the agent’s normal controls or answer **y** to enable YOLO by default.
+An explicit agent skips setup. For example, `xmas --claude -b` and `xmas --claude -y`
+are equivalent, as are `xmas --codex -b` and `xmas --codex -y`. None of these
+commands changes your saved preferences. Pipes and utility commands never ask questions.
 
 Use these commands to change the defaults.
 
@@ -88,7 +97,7 @@ Edit `~/.xmas/config.json` to change the display while xmas is running. Unknown 
 {
   "preset": "max",
   "agent": "claude",
-  "yolo": true,
+  "yolo": false,
   "snow": { "enabled": true, "density": 0.011, "wind": 1 },
   "lights": { "enabled": true, "spacing": 7 },
   "claude": { "bin": null, "settings": {} },

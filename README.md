@@ -19,19 +19,24 @@
 ## Install on Windows
 
 Run [**xmas-setup.exe**](https://github.com/phoenixxlabs/xmas-cli/releases/latest/download/xmas-setup.exe)
-and choose **Yes**. Open a new terminal and start your installed agent.
+and choose **Yes**. Open a new terminal and run
 
 ```powershell
-xmas --safe           # Claude Code
-xmas --codex --safe   # Codex
+xmas
 ```
 
 Setup installs for your account and adds `xmas` to your PATH. No administrator rights,
 Rust toolchain or Node.js runtime are needed for the wrapper.
 
-> [!IMPORTANT]
-> Plain `xmas` skips permission prompts and bypasses the Codex sandbox.
-> Run `xmas --xmas-default safe` once to keep the agent’s own controls by default.
+On first launch, xmas detects Claude Code and Codex. If both are installed, choose
+your default. If only one is installed, xmas selects it automatically. Press Enter
+at the YOLO question to keep your agent’s normal controls. Run `xmas --setup`
+to change either choice later.
+
+> [!WARNING]
+> YOLO skips permission prompts and bypasses the Codex sandbox. The shortcuts
+> `-b` and `-y` enable it for one session. Use `--safe` to keep the agent’s own
+> controls for one session, even if you saved YOLO as your default.
 
 ![Claude Code with snow, lights and the sleigh](docs/images/claude.png)
 
@@ -42,6 +47,9 @@ directly whenever you want the original display.
 
 | Command | What it does |
 | --- | --- |
+| `xmas --claude` or `xmas --codex` | Pick an agent for this session |
+| `xmas --claude -b` or `xmas --codex -y` | Run either agent in YOLO mode once |
+| `xmas --xmas-default` | Show saved choices |
 | `xmas --xmas-default codex safe` | Make Codex the default and keep approval prompts |
 | `xmas --resume` | Pick a saved session |
 | `xmas --calm` | Use lighter snow and fewer animations |

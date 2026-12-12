@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.3.2
+## 0.3.3
+
+Run `xmas` to detect Claude Code and Codex and save your preferred agent.
+Press Enter to keep the agent’s normal controls. Run `xmas --setup` to choose again.
+Existing saved settings are preserved. For one session, `-b` and `-y` both enable
+YOLO, skipping permission prompts and bypassing the Codex sandbox. Use `--safe`
+to keep the agent’s controls for one session.
 
 The Codex background logo now looks like an evergreen wreath with frosted edges,
 twinkling lights and a Santa hat. The hat stays out of the way of chat text.

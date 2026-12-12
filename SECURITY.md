@@ -7,8 +7,9 @@ session transcripts, private prompts and full environment dumps.
 
 ## Running an agent
 
-The default interactive configuration skips permission prompts. For Codex it also bypasses
-the sandbox. Use `--safe` or set `"yolo": false` before working with unfamiliar projects.
+First-run setup leaves permission bypass off when you press Enter. Existing saved
+preferences still apply. YOLO (`-y`, `-b` or `--yolo`) skips permission prompts and
+bypasses the Codex sandbox. Use `--safe` or set `"yolo": false` to keep agent controls.
 Review agent-specific flags and settings separately. The wrapper forwards those to the agent.
 
 Treat binary overrides, hyperlinks, file paths and clipboard requests as coming from the child
