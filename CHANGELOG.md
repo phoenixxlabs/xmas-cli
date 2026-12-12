@@ -1,22 +1,23 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
-- Rewrote xmas and its terminal tools in Rust. Install this checkout with `cargo install --locked --path .`.
-- Embedded the winter settings and theme in the executable. The wrapper uses the existing configuration file and session directories.
-- Bounded the PTY queue, reused frame buffers and limited link scanning to two rows of scratch space.
-- Replaced the Node development tools with Cargo tests, a live Claude smoke test and a PNG screenshot example.
+The first native Rust release of xmas for Windows x64. Download the ZIP and matching
+SHA-256 checksum below, extract the files and run `xmas.exe --safe`.
 
-- Codex no longer starts with a `-c` override (it made Codex run without its shared background server); the alt-screen override is only added under zellij.
-- The Codex logo backdrop follows the window when it is resized (re-centred if it started centred, hidden if it no longer fits) and ignores the reflowed copy Codex draws at the new size.
-- Table borders (`┌─┬─┐`, `├─┼─┤`, `└─┴─┘`) get lights like any other rule; the joints used to split them into runs too short to count.
-- `xmas --xmas-default [claude|codex] [safe|yolo]` sets which agent plain `xmas` runs and whether permission prompts are skipped, and shows the current choice when given nothing.
-- xmas checks once a day for a newer xmas, Claude Code or Codex. It shows a note, `xmas --xmas-update` updates xmas, and Claude and Codex are only updated after you say yes (`updateCheck` in the config, `XMAS_NO_UPDATE_CHECK`).
-- URLs and file paths in the agent's output are links; Ctrl+click opens them, and links the agent sets itself survive the redraw.
-- The sleigh only drops presents. A small Santa now visits along the bottom now and then for one treat at a time (cookies, milk, cocoa or a carrot) (`visit` in the config, `--santa`, `Ctrl+Alt+V`).
-- Codex keeps its startup logo as a dim backdrop (`codex.logo` in the config).
-- `--sleigh` sends the sleigh across right away; it flies at the highest empty rows and dodges text that arrives.
-- A sleigh and reindeer fly across the screen now and then (`flyby` in the config, `Ctrl+Alt+R` to call them).
+**Permission defaults** — Plain `xmas` skips agent permission prompts and bypasses the
+Codex sandbox. Run `xmas.exe --xmas-default safe` to keep the agent’s controls by default.
+
+### What changed
+
+- Replaced the Node.js wrapper with a single executable that embeds the theme and winter settings.
+- Reused terminal buffers and bounded the queue between the child process and renderer.
+- Added sleigh flights, Santa’s visits, lights on table borders and a resizable Codex backdrop.
+- Added clickable URLs and file paths, persistent agent defaults and optional update checks.
+- Preserved existing configuration files, session discovery and resume commands.
+
+The archive includes the user guide, licence and dependency notices. Existing users can run
+`Get-Command xmas -All` to check which installation PowerShell launches.
 
 ## 0.2.0
 
