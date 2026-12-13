@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.3
+
+- Keep table dividers and inline rules free of lights and snowdrifts while retaining
+  animated lights and settling snow on prompt borders.
+
 ## 0.4.2
 
 - Keep the Santa hat and coloured Codex wreath visible behind terminal output.

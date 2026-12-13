@@ -37,7 +37,7 @@ fn landmarks_and_prompt() {
     write(&mut base[26], "❯ test");
     fx.scan(&mut base, &c);
     assert_eq!(fx.scene.floor, 26);
-    assert_eq!(fx.scene.rules.len(), 3);
+    assert_eq!(fx.scene.rules, [(25, 0, 90), (27, 0, 90)]);
     assert!(text(&base[0]).contains("▗▄▄▄▖•"));
     assert_eq!(base[2][1].fg, rgb(0xd7263d));
     let mut landed = false;
@@ -51,6 +51,51 @@ fn landmarks_and_prompt() {
         landed |= text(&g[25]).contains(['▘', '▝', '▀']);
     }
     assert!(landed)
+}
+
+#[test]
+fn table_dividers_stay_plain_while_prompt_lights_and_snow_animate() {
+    fastrand::seed(42);
+    let mut c = resolve(&json!({}), None);
+    c.snow.density = 0.1;
+    c.snow.clearance = 0;
+    let mut fx = Effects::new(&c, &Options::default(), "codex", None);
+    let mut base = grid(90, 38);
+    write(&mut base[2], "   Area                                Status");
+    for y in (3..24).step_by(2) {
+        write(&mut base[y][3..], &format!("{}  {}", "─".repeat(34), "─".repeat(30)));
+        write(&mut base[y + 1], "    Professional installer             ✅ Ready");
+    }
+    write(&mut base[25], &format!("├{}┼{}┤", "─".repeat(42), "─".repeat(45)));
+    write(&mut base[26], &format!("{}  ───", "─".repeat(85)));
+    write(&mut base[27], &format!("label {}", "─".repeat(84)));
+    write(&mut base[28], &"─".repeat(60));
+    for y in [31, 33] {
+        write(&mut base[y][1..], &"─".repeat(88));
+    }
+    write(&mut base[32], "› Codex to do anything");
+    fx.scan(&mut base, &c);
+    assert_eq!(fx.scene.rules, [(31, 1, 89), (33, 1, 89)]);
+    assert_eq!(fx.scene.floor, 32);
+    let mut landed = false;
+    let mut changed = false;
+    let mut first = base.clone();
+    fx.draw(&mut first, &c, 0., 0, None);
+    for i in 1..=150 {
+        let mut frame = base.clone();
+        fx.draw(&mut frame, &c, i as f64 / 10., 0, None);
+        for (row, original) in frame[2..29].iter().zip(&base[2..29]) {
+            for (actual, cell) in row.iter().zip(original) {
+                if !blank(cell) {
+                    assert_eq!(actual, cell);
+                }
+            }
+        }
+        changed |= frame[33] != first[33];
+        landed |= text(&frame[31]).contains(['▘', '▝', '▀']);
+        assert_eq!(frame[32], base[32]);
+    }
+    assert!(changed && landed);
 }
 
 #[test]
