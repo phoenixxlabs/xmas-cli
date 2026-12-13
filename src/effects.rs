@@ -52,26 +52,22 @@ impl Scene {
             if text.trim_start().starts_with('›') && y + 12 >= h {
                 composer = Some(y.max(1))
             }
-            let mut start = 0;
-            let mut count = 0;
-            for (x, ch) in text.chars().chain([' ']).enumerate() {
-                if x < w && "─┼┬┴├┤┌┐└┘".contains(ch) {
-                    count += usize::from(ch == '─');
-                    continue;
+            // Classify the entire row before registering a wire or snow ledge.
+            // Column gaps, box joints and inline text belong to the output.
+            let s = text.trim_start_matches(' ');
+            if s.starts_with('─') {
+                let start = text.len() - s.len();
+                let rule = s.trim_end_matches(' ');
+                let width = rule.chars().count();
+                if width >= 20 && width * 10 >= w * 9 && rule.chars().all(|ch| ch == '─') {
+                    scene.rules.push((y, start, start + width));
+                    prompt = Some(match wide {
+                        Some(prev) if y - prev <= 14 => prev,
+                        None if h - y <= 4 && y >= 2 => y - 2,
+                        _ => y,
+                    });
+                    wide = Some(y)
                 }
-                if x - start >= 20 && count * 2 > x - start {
-                    scene.rules.push((y, start, x));
-                    if (x - start) * 10 >= w * 9 {
-                        prompt = Some(match wide {
-                            Some(prev) if y - prev <= 14 => prev,
-                            None if h - y <= 4 && y >= 2 => y - 2,
-                            _ => y,
-                        });
-                        wide = Some(y)
-                    }
-                }
-                start = x + 1;
-                count = 0;
             }
             let s = text.trim_start();
             scene.working |= s.contains("esc to interrupt")

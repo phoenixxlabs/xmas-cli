@@ -87,7 +87,9 @@ the top row.
   and sleigh. A Santa hat appears when there’s room. Use `--no-lights` to switch off the
   twinkling bulbs or set `"codex": { "logo": false }` to hide the entire background logo.
 
-The sleigh, visitor and snow use blank cells. Lights follow the agent’s own horizontal rules.
+The sleigh, visitor and snow use blank cells. Lights and drifts follow continuous horizontal
+rules spanning at least 90% of the terminal and 20 columns. Table joints, column gaps
+and inline text keep their original formatting.
 
 ### Keyboard shortcuts
 
