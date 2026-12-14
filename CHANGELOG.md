@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Scroll through up to 2,000 lines of terminal history with the mouse wheel. Typing returns to live output.
+- Hide the live cursor while reading history and leave mouse handling to applications that request it.
+- Keep the greeting visible on narrow terminals by dropping the countdown when it no longer fits.
+
 ## 0.4.3
 
 - Keep table dividers and inline rules free of lights and snowdrifts while retaining

@@ -146,6 +146,16 @@ Your settings stay in place. Releases before 0.4.1 need a one-time upgrade via
 Use `xmas --xmas-update-agents` to check Claude and Codex separately. Agent updates
 require confirmation. A decline lasts until the next version. Automatic Codex installation is only available for recognised npm installations.
 
+## Scrollback
+
+Use the mouse wheel to move three lines at a time through up to 2,000 lines of
+normal terminal output. Type to return to the live prompt. The greeting stays
+in place while you scroll. On narrow screens the countdown disappears first.
+
+Applications that request mouse input or use the alternate screen handle their
+own scrolling. In terminals with mouse reporting, hold Shift while dragging
+to select text if your terminal supports that shortcut.
+
 ## Terminal support
 
 Use a UTF-8 terminal with true colour and a monospace font that covers block, braille and
