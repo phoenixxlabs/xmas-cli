@@ -16,6 +16,14 @@
   <a href="CHANGELOG.md">What’s new</a>
 </p>
 
+<a id="codex"></a>
+
+<p align="center">
+  <a href="docs/images/codex.png"><img src="docs/images/codex.png" width="960" alt="Codex running in Windows Terminal with falling snow, a Christmas tree and the countdown"></a>
+</p>
+
+Captured in Windows Terminal with Codex. [See the Claude Code sleigh](#sleigh-flyby).
+
 ## Install
 
 | Platform | Download |
@@ -64,20 +72,17 @@ to change either choice later.
 > `-b` and `-y` enable it for one session. Use `--safe` to keep the agent’s own
 > controls for one session, even if you saved YOLO as your default.
 
-## Terminal previews
+<a id="terminal-previews"></a>
+<a id="claude-code"></a>
 
-Captured in Windows Terminal with the installed Codex and Claude Code CLIs.
-
-### Codex
-
-![Codex with a twinkling evergreen logo, Santa hat and falling snow](docs/images/codex.png)
-
-### Claude Code
-
-![Claude Code with Santa, a sleigh full of presents and three reindeer](docs/images/claude.png)
+## Sleigh flyby
 
 Run `xmas --claude --sleigh` or `xmas --codex --sleigh` to see the flyby.
 Press **Ctrl+Alt+R** during a session to call it again.
+
+<p align="center">
+  <a href="docs/images/claude.png"><img src="docs/images/claude.png" width="960" alt="Santa and three reindeer crossing a live Claude Code session in Windows Terminal"></a>
+</p>
 
 ## Make it yours
 
