@@ -67,7 +67,7 @@ impl Size {
             grid[0].fill(Cell::default())
         }
         for (y, row) in grid[self.top..].iter_mut().enumerate() {
-            let line = &term.grid()[Line(y as i32)];
+            let line = &term.grid()[Line(y as i32 - term.grid().display_offset() as i32)];
             for (x, c) in row.iter_mut().enumerate() {
                 c.clone_from(&line[Column(x)])
             }
@@ -104,6 +104,10 @@ fn style(out: &mut String, c: &Cell) {
     out.push('m')
 }
 
+pub fn local_scroll<T>(term: &Term<T>) -> bool {
+    !term.mode().intersects(Mode::ALT_SCREEN | Mode::MOUSE_MODE) && term.grid().history_size() > 0
+}
+
 pub const MODES: &[(Mode, u16)] = &[
     (Mode::APP_CURSOR, 1),
     (Mode::MOUSE_REPORT_CLICK, 1000),
@@ -128,10 +132,16 @@ impl Renderer {
         if s.capacity() > 65536 {
             s.shrink_to(8192)
         }
-        let mode = *term.mode();
-        for &(flag, n) in MODES {
-            if self.modes.is_some_and(|m| m.contains(flag)) != mode.contains(flag) {
-                write!(s, "\x1b[?{n}{}", if mode.contains(flag) { 'h' } else { 'l' }).unwrap()
+        let mut mode = *term.mode();
+        if local_scroll(term) {
+            mode.insert(Mode::MOUSE_REPORT_CLICK | Mode::SGR_MOUSE);
+        }
+        // Disable old tracking before switching to a mutually exclusive mouse mode.
+        for enabled in [false, true] {
+            for &(flag, n) in MODES {
+                if mode.contains(flag) == enabled && self.modes.is_some_and(|m| m.contains(flag)) != mode.contains(flag) {
+                    write!(s, "\x1b[?{n}{}", if mode.contains(flag) { 'h' } else { 'l' }).unwrap()
+                }
             }
         }
         self.modes = Some(mode);
@@ -177,11 +187,8 @@ impl Renderer {
             CursorShape::Underline => 3,
             _ => 1,
         } + u8::from(!cs.blinking);
-        let cursor = (mode.contains(Mode::SHOW_CURSOR) && cs.shape != CursorShape::Hidden).then_some((
-            point.column.0 + 1,
-            point.line.0 as usize + top + 1,
-            shape,
-        ));
+        let cursor = (mode.contains(Mode::SHOW_CURSOR) && term.grid().display_offset() == 0 && cs.shape != CursorShape::Hidden)
+            .then_some((point.column.0 + 1, point.line.0 as usize + top + 1, shape));
         if !s.is_empty() || cursor != self.cursor {
             if let Some((x, y, q)) = cursor {
                 write!(s, "\x1b[0m\x1b[{y};{x}H\x1b[{q} q\x1b[?25h").unwrap()

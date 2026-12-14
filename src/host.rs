@@ -193,7 +193,7 @@ pub fn run(bin: &Path, args: &[String], p: &Options, mut c: Config, agent: &str,
     })?;
     pump(io::stdin(), tx, true);
     let (send, events) = mpsc::channel();
-    let mut term = Term::new(alacritty_terminal::term::Config { scrolling_history: 200, ..Default::default() }, &size, Events(send));
+    let mut term = Term::new(alacritty_terminal::term::Config { scrolling_history: 2000, ..Default::default() }, &size, Events(send));
     let mut parser: Processor = Processor::new();
     let mut osc = vte::Parser::new();
     let mut pass = Passthrough(vec![]);
@@ -266,7 +266,8 @@ pub fn run(bin: &Path, args: &[String], p: &Options, mut c: Config, agent: &str,
                 }
                 grid.clone_from(&base);
                 let point = term.grid().cursor.point;
-                let cursor = term.mode().contains(TermMode::SHOW_CURSOR).then_some((point.column.0, point.line.0 as usize + size.top));
+                let cursor = (term.mode().contains(TermMode::SHOW_CURSOR) && term.grid().display_offset() == 0)
+                    .then_some((point.column.0, point.line.0 as usize + size.top));
                 if !plain && std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| fx.draw(&mut grid, &c, t, size.top, cursor))).is_err()
                 {
                     log("effects failed, using plain mirror");
@@ -303,7 +304,24 @@ pub fn run(bin: &Path, args: &[String], p: &Options, mut c: Config, agent: &str,
                 return Ok(143);
             }
             Ok(Message::Input(data)) => {
-                let (b, actions) = router.feed(&data, &c, &renderer.previous, size.top, term.mode().contains(TermMode::FOCUS_IN_OUT));
+                let (b, actions) = router.feed(
+                    &data,
+                    &c,
+                    &renderer.previous,
+                    size.top,
+                    term.mode().contains(TermMode::FOCUS_IN_OUT),
+                    crate::screen::local_scroll(&term),
+                );
+                use alacritty_terminal::grid::Scroll;
+                if router.scroll_delta != 0 {
+                    term.scroll_display(Scroll::Delta(router.scroll_delta));
+                    dirty = true;
+                    next = now;
+                } else if term.grid().display_offset() > 0 && !matches!(b.as_slice(), b"" | b"\x1b[I" | b"\x1b[O") {
+                    term.scroll_display(Scroll::Bottom);
+                    dirty = true;
+                    next = now;
+                }
                 let _ = writer.write_all(&b);
                 for action in actions {
                     if action == "preset" {
@@ -326,6 +344,9 @@ pub fn run(bin: &Path, args: &[String], p: &Options, mut c: Config, agent: &str,
                 // Interactive output should remain responsive at low animation rates.
                 next = next.min(now + Duration::from_millis(8));
                 parser.advance(&mut term, &data);
+                if term.grid().display_offset() > 0 && term.mode().intersects(TermMode::MOUSE_MODE | TermMode::ALT_SCREEN) {
+                    term.scroll_display(alacritty_terminal::grid::Scroll::Bottom);
+                }
                 dirty = true;
                 osc.advance(&mut pass, &data);
                 for e in events.try_iter() {

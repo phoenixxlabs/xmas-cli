@@ -4,6 +4,7 @@ use crate::{config::Config, screen::Grid};
 use std::time::{Duration, Instant};
 #[derive(Default)]
 pub struct Router {
+    pub scroll_delta: i32,
     pending: Vec<u8>,
     paste: bool,
     release: bool,
@@ -20,7 +21,8 @@ impl Router {
         }
     }
 
-    pub fn feed(&mut self, data: &[u8], cfg: &Config, grid: &Grid, top: usize, focus: bool) -> (Vec<u8>, Vec<String>) {
+    pub fn feed(&mut self, data: &[u8], cfg: &Config, grid: &Grid, top: usize, focus: bool, local_scroll: bool) -> (Vec<u8>, Vec<String>) {
+        self.scroll_delta = 0;
         let mut bytes = std::mem::take(&mut self.pending);
         bytes.extend(data);
         let mut b = &bytes[..];
@@ -89,6 +91,16 @@ impl Router {
                             self.release = true;
                             continue;
                         }
+                        if local_scroll {
+                            if *end == b'M' {
+                                self.scroll_delta += match flags & 0xc3 {
+                                    64 => 3,
+                                    65 => -3,
+                                    _ => 0,
+                                };
+                            }
+                            continue;
+                        }
                         out.extend(format!("\x1b[<{flags};{x};{}{}", y - top, *end as char).bytes());
                         continue;
                     }
@@ -117,9 +129,24 @@ fn hotkey(s: &str) -> Option<u8> {
 fn chunks() {
     let mut r = Router::default();
     let cfg = crate::config::resolve(&serde_json::json!({}), None);
-    let mut route = |b: &[u8]| r.feed(b, &cfg, &vec![vec![]; 10], 1, false);
+    let mut route = |b: &[u8]| r.feed(b, &cfg, &vec![vec![]; 10], 1, false, false);
     assert!(route(b"\x1b[").0.is_empty());
     assert_eq!(route(b"200~\x1b\x13\x1b[20").0, b"\x1b[200~\x1b\x13");
     assert_eq!(route(b"1~\x1b\x13"), (b"\x1b[201~".to_vec(), vec!["snow".into()]));
     assert_eq!(route(b"\x1b[I\x1b[<0;1;1M\x1b[<0;3;5m").0, b"\x1b[<0;3;4m");
+}
+
+#[test]
+fn wheel_input_respects_the_owner_and_banner() {
+    let mut r = Router::default();
+    let cfg = crate::config::resolve(&serde_json::json!({}), None);
+    let grid = vec![vec![]; 10];
+    assert!(r.feed(b"\x1b[<64;", &cfg, &grid, 1, false, true).0.is_empty());
+    assert_eq!(r.scroll_delta, 0);
+    assert!(r.feed(b"4;7M\x1b[<64;4;7m", &cfg, &grid, 1, false, true).0.is_empty());
+    assert_eq!(r.scroll_delta, 3);
+    assert!(r.feed(b"\x1b[<64;4;1M\x1b[<65;4;7M", &cfg, &grid, 1, false, true).0.is_empty());
+    assert_eq!(r.scroll_delta, -3);
+    assert_eq!(r.feed(b"\x1b[<64;4;7M", &cfg, &grid, 1, false, false).0, b"\x1b[<64;4;6M");
+    assert_eq!(r.scroll_delta, 0);
 }

@@ -206,6 +206,13 @@ fn label(row: &mut [Cell], mut x: usize, s: &str, toast: bool) {
 
 fn band(row: &mut [Cell], t: f64, s: &str) {
     let text = format!(" {} ", s.replace("{countdown}", &countdown(Local::now().date_naive())));
+    let text = if text.width() > row.len()
+        && let Some(title) = s.strip_suffix(" \u{b7} {countdown}")
+    {
+        format!(" {title} ")
+    } else {
+        text
+    };
     let start = row.len().saturating_sub(text.width()) / 2;
     for (x, c) in row.iter_mut().enumerate() {
         if x % 6 == 3 {

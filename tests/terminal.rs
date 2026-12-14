@@ -86,6 +86,37 @@ fn first_launch_selects_once_and_setup_can_change_defaults() -> Result<()> {
     Ok(())
 }
 
+#[test]
+#[ignore]
+fn history_fixture() {
+    crossterm::terminal::enable_raw_mode().unwrap();
+    for i in 1..=80 {
+        print!("history-{i:03}\r\n");
+    }
+    io::stdout().flush().unwrap();
+    let mut buf = [0; 1];
+    io::stdin().read_exact(&mut buf).unwrap();
+}
+
+#[test]
+fn wheel_history() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let mut cmd = wrapper()?;
+    cmd.env("XMAS_CLAUDE_BIN", env::current_exe()?);
+    cmd.env("XMAS_HOME", tmp.path());
+    cmd.env("CLAUDE_CONFIG_DIR", tmp.path());
+    cmd.args(["--claude", "--xmas-no-settings", "--band", "--", "--exact", "history_fixture", "--ignored", "--nocapture"]);
+    let mut s = Session::new(cmd, 30, 15)?;
+    s.until(|t| t.contains("history-080") && t.contains("Merry Christmas"))?;
+    assert!(s.screen.mode().contains(TermMode::MOUSE_REPORT_CLICK | TermMode::SGR_MOUSE));
+    s.writer.write_all(b"\x1b[<64;4;7M")?;
+    s.until(|t| t.contains("history-077") && !t.contains("history-080") && t.contains("Merry Christmas"))?;
+    s.writer.write_all(b"\x1b[<65;4;7M")?;
+    s.until(|t| t.contains("history-080") && t.contains("Merry Christmas"))?;
+    s.writer.write_all(b"!")?;
+    Ok(())
+}
+
 // Re-enter this test executable as the child so the suite needs no installed agent.
 #[test]
 #[ignore]
