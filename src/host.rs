@@ -198,7 +198,7 @@ pub fn run(bin: &Path, args: &[String], p: &Options, mut c: Config, agent: &str,
     let mut osc = vte::Parser::new();
     let mut pass = Passthrough(vec![]);
     let mut router = Router::default();
-    let mut renderer = Renderer::default();
+    let mut renderer = Renderer::new(agent == "claude");
     let mut fx = Effects::new(&c, p, agent, update);
     let start = Instant::now();
     let mut next = start;
