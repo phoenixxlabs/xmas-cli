@@ -117,6 +117,41 @@ fn wheel_history() -> Result<()> {
     Ok(())
 }
 
+#[test]
+#[ignore]
+fn no_mouse_fixture() {
+    crossterm::terminal::enable_raw_mode().unwrap();
+    if env::var_os("FIXTURE_ALT").is_some() {
+        print!("\x1b[?1049h");
+    }
+    print!("❯ prompt");
+    io::stdout().flush().unwrap();
+    let mut buf = [0; 1];
+    io::stdin().read_exact(&mut buf).unwrap();
+}
+
+/// The wheel is never left to the terminal, which would turn it into Up and Down, except for Codex on its own screen.
+#[test]
+fn wheel_is_not_arrow_keys() -> Result<()> {
+    for (agent, alt, mouse) in [("claude", false, true), ("claude", true, true), ("codex", false, true), ("codex", true, false)] {
+        let tmp = tempfile::tempdir()?;
+        let mut cmd = wrapper()?;
+        cmd.env(if agent == "claude" { "XMAS_CLAUDE_BIN" } else { "XMAS_CODEX_BIN" }, env::current_exe()?);
+        cmd.env("XMAS_HOME", tmp.path());
+        cmd.env("CLAUDE_CONFIG_DIR", tmp.path());
+        if alt {
+            cmd.env("FIXTURE_ALT", "1");
+        }
+        cmd.args([&format!("--{agent}"), "--xmas-no-settings", "--", "--exact", "no_mouse_fixture", "--ignored", "--nocapture"]);
+        let mut s = Session::new(cmd, 60, 15)?;
+        s.until(|t| t.contains("❯ prompt"))?;
+        s.pump(300)?;
+        assert_eq!(s.screen.mode().contains(TermMode::MOUSE_REPORT_CLICK | TermMode::SGR_MOUSE), mouse, "{agent}, alternate screen: {alt}");
+        s.writer.write_all(b"!")?;
+    }
+    Ok(())
+}
+
 // Re-enter this test executable as the child so the suite needs no installed agent.
 #[test]
 #[ignore]

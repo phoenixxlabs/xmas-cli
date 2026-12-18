@@ -104,8 +104,16 @@ fn style(out: &mut String, c: &Cell) {
     out.push('m')
 }
 
+/// The wheel moves through our own history. Also while that is empty: we are on the terminal's alternate
+/// screen, where a wheel nobody asks for arrives as Up and Down and goes through the agent's prompts.
 pub fn local_scroll<T>(term: &Term<T>) -> bool {
-    !term.mode().intersects(Mode::ALT_SCREEN | Mode::MOUSE_MODE) && term.grid().history_size() > 0
+    !term.mode().intersects(Mode::ALT_SCREEN | Mode::MOUSE_MODE)
+}
+
+/// Claude asks for the mouse on its full screen, but ConPTY drops the request when it comes before raw input is
+/// on. Ask for it here then, and pass the reports on. Codex scrolls by those arrow keys, so it keeps them.
+fn lost_mouse<T>(term: &Term<T>, claude: bool) -> bool {
+    claude && term.mode().contains(Mode::ALT_SCREEN) && !term.mode().intersects(Mode::MOUSE_MODE)
 }
 
 pub const MODES: &[(Mode, u16)] = &[
@@ -120,12 +128,17 @@ pub const MODES: &[(Mode, u16)] = &[
 #[derive(Default)]
 pub struct Renderer {
     pub previous: Grid,
+    claude: bool,
     buffer: String,
     modes: Option<Mode>,
     cursor: Option<(usize, usize, u8)>,
 }
 
 impl Renderer {
+    pub fn new(claude: bool) -> Self {
+        Renderer { claude, ..Default::default() }
+    }
+
     pub fn frame<T>(&mut self, grid: &mut Grid, term: &Term<T>, top: usize) -> &str {
         let s = &mut self.buffer;
         s.clear();
@@ -133,7 +146,7 @@ impl Renderer {
             s.shrink_to(8192)
         }
         let mut mode = *term.mode();
-        if local_scroll(term) {
+        if local_scroll(term) || lost_mouse(term, self.claude) {
             mode.insert(Mode::MOUSE_REPORT_CLICK | Mode::SGR_MOUSE);
         }
         // Disable old tracking before switching to a mutually exclusive mouse mode.

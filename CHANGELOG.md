@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Scroll through up to 2,000 lines of terminal history with the mouse wheel. Typing returns to live output.
+- Stop the wheel from going through Claude's earlier prompts when there is no history yet, or when Windows drops
+  Claude's request for the mouse. The arrow keys still do that.
 - Hide the live cursor while reading history and leave mouse handling to applications that request it.
 - Keep the greeting visible on narrow terminals by dropping the countdown when it no longer fits.
 
