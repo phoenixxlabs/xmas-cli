@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.4
 
 - Scroll through up to 2,000 lines of terminal history with the mouse wheel. Typing returns to live output.
 - Stop the wheel from going through Claude's earlier prompts when there is no history yet, or when Windows drops
